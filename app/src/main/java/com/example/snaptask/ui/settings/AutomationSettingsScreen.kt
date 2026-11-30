@@ -116,7 +116,8 @@ fun AutomationSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(SnapTaskColors.Surface)
+                        .background(SnapTaskColors.DarkCard)
+                        .border(1.dp, SnapTaskColors.DarkCardBorder, RoundedCornerShape(20.dp))
                         .padding(18.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -125,7 +126,7 @@ fun AutomationSettingsScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFF8EDF0)),
+                            .background(SnapTaskColors.GoldenSoft),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(painter = painterResource(R.drawable.ic_nav_home), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -194,8 +195,8 @@ private fun RadioCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) Color(0xFFF8EDF0) else SnapTaskColors.Surface)
-            .border(1.dp, if (selected) SnapTaskColors.Burgundy else Color(0xFFE9DFDF), shape)
+            .background(if (selected) SnapTaskColors.GoldenSoft else SnapTaskColors.DarkCard)
+            .border(1.dp, if (selected) SnapTaskColors.GoldenYellow else SnapTaskColors.DarkCardBorder, shape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -208,7 +209,7 @@ private fun RadioCard(
                 modifier = Modifier
                     .size(22.dp)
                     .clip(CircleShape)
-                    .border(2.dp, SnapTaskColors.Burgundy, CircleShape)
+                    .border(2.dp, SnapTaskColors.GoldenYellow, CircleShape)
                     .padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -217,7 +218,7 @@ private fun RadioCard(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(CircleShape)
-                            .background(SnapTaskColors.Burgundy),
+                            .background(SnapTaskColors.GoldenYellow),
                     )
                 }
             }

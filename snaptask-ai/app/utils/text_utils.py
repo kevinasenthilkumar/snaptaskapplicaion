@@ -7,6 +7,9 @@ CURRENCY_SYMBOLS = {
     "€": "EUR",
     "₹": "INR",
     "¥": "JPY",
+    "RS": "INR",
+    "RS.": "INR",
+    "INR": "INR",
     "USD": "USD",
     "GBP": "GBP",
     "EUR": "EUR",
@@ -23,27 +26,27 @@ def clean_ocr_text(text: str) -> str:
 
 def extract_monetary_amount(text: str) -> Tuple[Optional[float], Optional[str]]:
     """Extract price and currency symbol/code."""
-    pattern = r'([$€£¥]|USD|GBP|EUR|INR)\s*([0-9]{1,4}(?:[,\.][0-9]{2,3})*(?:\.[0-9]{2})?)'
+    pattern = r'([$€£¥₹]|USD|GBP|EUR|INR|RS\.?)\s*([0-9]{1,4}(?:[,\.][0-9]{2,3})*(?:\.[0-9]{2})?)'
     match = re.search(pattern, text, re.IGNORECASE)
     if match:
-        curr_raw = match.group(1).upper()
+        curr_raw = match.group(1).upper().replace('.', '')
         amount_str = match.group(2).replace(',', '')
         try:
             amount = float(amount_str)
-            currency = CURRENCY_SYMBOLS.get(curr_raw, "USD")
+            currency = CURRENCY_SYMBOLS.get(curr_raw, "INR" if curr_raw in ("₹", "RS") else "USD")
             return amount, currency
         except ValueError:
             pass
 
     # Reverse pattern e.g. 129.00 USD
-    reverse_pattern = r'([0-9]{1,4}(?:[,\.][0-9]{2,3})*(?:\.[0-9]{2})?)\s*([$€£¥]|USD|GBP|EUR|INR)'
+    reverse_pattern = r'([0-9]{1,4}(?:[,\.][0-9]{2,3})*(?:\.[0-9]{2})?)\s*([$€£¥₹]|USD|GBP|EUR|INR|RS\.?)'
     match2 = re.search(reverse_pattern, text, re.IGNORECASE)
     if match2:
         amount_str = match2.group(1).replace(',', '')
-        curr_raw = match2.group(2).upper()
+        curr_raw = match2.group(2).upper().replace('.', '')
         try:
             amount = float(amount_str)
-            currency = CURRENCY_SYMBOLS.get(curr_raw, "USD")
+            currency = CURRENCY_SYMBOLS.get(curr_raw, "INR" if curr_raw in ("₹", "RS") else "USD")
             return amount, currency
         except ValueError:
             pass
@@ -56,7 +59,6 @@ def extract_prominent_title(text: str, fallback: str = "Screenshot Item") -> str
     if not lines:
         return fallback
 
-    # Filter out common UI headers like status bar or battery
     filtered = []
     for line in lines[:5]:
         lower = line.lower()
@@ -66,10 +68,8 @@ def extract_prominent_title(text: str, fallback: str = "Screenshot Item") -> str
 
     if filtered:
         candidate = filtered[0]
-        # Trim excessively long lines
         if len(candidate) > 70:
             candidate = candidate[:67] + '...'
         return candidate
 
     return lines[0][:70]
-

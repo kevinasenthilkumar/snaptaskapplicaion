@@ -1,87 +1,102 @@
-﻿import re
-from typing import Dict, Any, List
+"""
+AI Machine Learning Classification Service for SnapTask.
+Uses trained TF-IDF + CalibratedClassifierCV (Platt scaling) for mathematically sound posterior probabilities.
+"""
 
-CATEGORIES = {
-    'Tickets': [
-        'ticket', 'tickets', 'admit one', 'admit', 'seat', 'row', 'bookmyshow', 'pnr', 'coach',
-        'cinema', 'multiplex', 'inox', 'pvr', 'movie', 'show time', 'screen', 'hall', 'venue',
-        'match', 'stadium', 'entry pass', 'boarding', 'gate', 'concert', 'festival'
-    ],
-    'Travel': [
-        'boarding pass', 'flight', 'check-in', 'booking id', 'irctc', 'makemytrip', 'goibibo',
-        'yatra', 'airline', 'indigo', 'air india', 'spicejet', 'terminal', 'depart', 'arrive',
-        'hotel booking', 'reservation', 'train', 'coach', 'berth', 'itinerary', 'trip'
-    ],
-    'Bills & Payments': [
-        'amount due', 'paid', 'upi', 'transaction id', 'gpay', 'phonepe', 'paytm', 'bhim',
-        'bank', 'debited', 'credited', 'bill', 'due date', 'statement', 'electricity bill',
-        'recharge', 'payment successful', 'ref no', 'utr', 'imps', 'neft'
-    ],
-    'Receipts & Orders': [
-        'invoice', 'order id', 'subtotal', 'gst', 'delivered', 'tax invoice', 'bill of supply',
-        'order confirmed', 'tracking', 'shipment', 'courier', 'delivery partner', 'amazon order',
-        'flipkart', 'receipt', 'payment receipt', 'cash on delivery'
-    ],
-    'Shopping': [
-        'add to cart', '% off', '₹', 'free delivery', 'amazon', 'myntra', 'flipkart', 'ajio',
-        'meesho', 'in stock', 'price', 'buy now', 'size', 'reviews', 'wishlist', 'discount',
-        'coupon', 'sale', 'out of stock', 'cart'
-    ],
-    'Food & Recipes': [
-        'ingredients', 'tbsp', 'tsp', 'serves', 'menu', 'zomato', 'swiggy', 'recipe', 'cuisine',
-        'restaurant', 'prep time', 'cook time', 'dishes', 'order food', 'tasty', 'simmer',
-        'bake', 'calorie', 'nutrition', 'servings'
-    ],
-    'Study & Notes': [
-        'chapter', 'assignment', 'definition', 'syllabus', 'unit', 'lecture', 'slide', 'course',
-        'module', 'exam', 'questions', 'formula', 'theorem', 'code', 'function', 'class',
-        'algorithm', 'notes', 'homework', 'tutorial'
-    ],
-    'Chats & Social': [
-        'typing…', 'typing...', 'seen', 'likes', 'followers', 'following', 'reply', 'whatsapp',
-        'instagram', 'chat', 'message', 'dms', 'retweet', 'story', 'post', 'status', 'shared',
-        'meme', 'comments'
-    ],
-    'Maps & Places': [
-        'directions', 'min', 'km', 'google maps', 'open now', 'navigate', 'location', 'map',
-        'traffic', 'fastest route', 'distance', 'address', 'landmark', 'hours', 'ratings'
-    ]
-}
+import os
+from typing import Dict, Any, List
+import joblib
+
+MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "ml", "model.joblib")
+
+CANONICAL_CATEGORIES = [
+    "Tickets",
+    "Travel",
+    "Bills & Payments",
+    "Receipts & Orders",
+    "Shopping",
+    "Food & Recipes",
+    "Study & Notes",
+    "Chats & Social",
+    "Maps & Places",
+    "Other"
+]
 
 class ClassificationService:
-    @staticmethod
-    def classify(ocr_text: str, has_detected_date: bool = False) -> Dict[str, Any]:
-        """Classify screenshot into pure categories without dated/non-dated dichotomy."""
-        text_lower = ocr_text.lower()
-        matched_category_keywords: Dict[str, List[str]] = {}
-        category_scores: Dict[str, int] = {}
+    _model = None
 
-        for cat_name, keywords in CATEGORIES.items():
-            matched = [kw for kw in keywords if re.search(r'\b' + re.escape(kw) + r'\b', text_lower)]
-            if matched:
-                category_scores[cat_name] = len(matched)
-                matched_category_keywords[cat_name] = matched
+    @classmethod
+    def get_model(cls):
+        if cls._model is None:
+            if os.path.exists(MODEL_PATH):
+                cls._model = joblib.load(MODEL_PATH)
+            else:
+                from app.ml.train import train_and_evaluate
+                cls._model = train_and_evaluate()
+        return cls._model
 
-        if not category_scores:
+    @classmethod
+    def classify(cls, ocr_text: str, has_detected_date: bool = False) -> Dict[str, Any]:
+        """
+        Classify OCR text into 10 canonical categories with mathematically calibrated confidence.
+        Uses CalibratedClassifierCV posterior probabilities without artificial inflation.
+        """
+        cleaned = ocr_text.strip()
+        if not cleaned or len(cleaned) < 5:
             return {
                 "category": "Other",
-                "sub_category": "Other",
-                "confidence": 0.50,
+                "confidence": 0.20,
+                "alternatives": [],
+                "status": "success",
                 "matched_keywords": [],
-                "reasons": ["No specific category keywords found; classified as Other."],
+                "reasons": ["Text too short or empty; assigned to Other."]
             }
 
-        # Select highest scoring category
-        best_category = max(category_scores, key=category_scores.get)
-        top_score = category_scores[best_category]
-        matched_kws = matched_category_keywords[best_category]
+        try:
+            model = cls.get_model()
+            probs = model.predict_proba([cleaned])[0]
+            classes = model.classes_
 
-        confidence = min(0.99, 0.65 + (top_score * 0.08))
+            # Sort predictions by probability descending
+            sorted_indices = probs.argsort()[::-1]
+            top_category = classes[sorted_indices[0]]
+            top_prob = float(probs[sorted_indices[0]])
 
-        return {
-            "category": best_category,
-            "sub_category": best_category,
-            "confidence": round(confidence, 3),
-            "matched_keywords": matched_kws,
-            "reasons": [f"Matched keywords: {', '.join(matched_kws[:4])}"],
-        }
+            # Build alternatives list from calibrated posterior probabilities
+            alternatives = []
+            for idx in sorted_indices[1:4]:
+                alt_cat = classes[idx]
+                alt_prob = float(probs[idx])
+                if alt_prob >= 0.05:
+                    alternatives.append({
+                        "category": alt_cat,
+                        "confidence": round(alt_prob, 4)
+                    })
+
+            # Handle confidence thresholds and Other category fallback
+            # In a 10-class problem, uniform random prior is 0.10.
+            # A calibrated probability < 0.20 represents high classifier uncertainty.
+            final_category = top_category
+            reasons = [f"Classified using calibrated NLP model ({top_prob:.1%} confidence)"]
+
+            if top_prob < 0.20:
+                final_category = "Other"
+                reasons.append(f"Calibrated probability below threshold ({top_prob:.1%} < 20%); placed in Other.")
+
+            return {
+                "category": final_category,
+                "confidence": round(top_prob, 4),
+                "alternatives": alternatives,
+                "status": "success",
+                "matched_keywords": [w for w in cleaned.lower().split() if len(w) > 4][:5],
+                "reasons": reasons,
+            }
+        except Exception as e:
+            return {
+                "category": "Other",
+                "confidence": 0.20,
+                "alternatives": [],
+                "status": "fallback",
+                "matched_keywords": [],
+                "reasons": [f"Inference error: {str(e)}"],
+            }

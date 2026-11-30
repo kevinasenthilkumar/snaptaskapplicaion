@@ -2,6 +2,7 @@ package com.example.snaptask.ui.cleanup
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,7 +88,7 @@ fun CleanupSuccessScreen(
                         modifier = Modifier
                             .size(100.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFF3E1E5)),
+                            .background(Color(0x33FAB818)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
@@ -110,11 +111,13 @@ fun CleanupSuccessScreen(
                 )
 
                 // Stats Summary Card
+                val statsShape = RoundedCornerShape(20.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(SnapTaskColors.Surface)
+                        .clip(statsShape)
+                        .background(SnapTaskColors.DarkCard)
+                        .border(1.dp, SnapTaskColors.DarkCardBorder, statsShape)
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

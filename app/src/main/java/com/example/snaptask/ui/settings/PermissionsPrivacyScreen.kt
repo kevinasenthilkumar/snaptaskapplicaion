@@ -2,6 +2,7 @@ package com.example.snaptask.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +101,8 @@ fun PermissionsPrivacyScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(SnapTaskColors.Surface)
+                        .background(SnapTaskColors.DarkCard)
+                        .border(1.dp, SnapTaskColors.DarkCardBorder, RoundedCornerShape(20.dp))
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -122,7 +124,8 @@ fun PermissionsPrivacyScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(SnapTaskColors.Surface)
+                        .background(SnapTaskColors.DarkCard)
+                        .border(1.dp, SnapTaskColors.DarkCardBorder, RoundedCornerShape(20.dp))
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -231,7 +234,7 @@ private fun PermissionNavRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFFF8EDF0)),
+                .background(SnapTaskColors.GoldenSoft),
             contentAlignment = Alignment.Center,
         ) {
             Image(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))

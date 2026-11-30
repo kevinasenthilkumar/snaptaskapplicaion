@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -47,15 +48,9 @@ fun SplashScreen(
         label = "splashAlpha",
     )
 
-    // The actual auth check is driven by the caller (SnapTaskApp via AuthViewModel).
-    // We simply show the brand for ~1.8 s then hand off.
     LaunchedEffect(Unit) {
         startAnim = true
         delay(1800)
-        // Navigation decision is made by SnapTaskApp which observes AuthViewModel.
-        // Here we just signal "splash done" – caller decides which branch.
-        // We call onUnauthenticated as default; SnapTaskApp overrides immediately
-        // if the session check returns authenticated.
         onUnauthenticated()
     }
 
@@ -73,12 +68,13 @@ fun SplashScreen(
             Image(
                 painter = painterResource(R.drawable.ic_scan_line),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                 modifier = Modifier.size(52.dp),
             )
             Text(
                 text = "SnapTask",
                 style = SnapTaskType.AppBarTitle,
-                color = SnapTaskColors.Burgundy,
+                color = SnapTaskColors.GoldenYellow,
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -89,4 +85,3 @@ fun SplashScreen(
         }
     }
 }
-

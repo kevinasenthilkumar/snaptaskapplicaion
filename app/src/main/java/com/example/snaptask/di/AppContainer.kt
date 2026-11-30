@@ -1,4 +1,4 @@
-﻿package com.example.snaptask.di
+package com.example.snaptask.di
 
 import android.content.Context
 import com.example.snaptask.data.ai.LocalOcrProcessor
@@ -26,6 +26,7 @@ class AppContainer(context: Context) {
     val authRepository = AuthRepository(apiService, preferencesManager, database)
     val screenshotRepository = ScreenshotRepository(context, apiService, database)
     val mediaCleaner = MediaCleaner(context, screenshotRepository)
+    val gameRepository = GameRepository(apiService, database, mediaCleaner)
     val datedItemRepository = DatedItemRepository(apiService)
     val nonDatedItemRepository = NonDatedItemRepository(apiService)
     val reminderRepository = ReminderRepository(apiService)

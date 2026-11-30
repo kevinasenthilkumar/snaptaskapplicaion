@@ -94,7 +94,10 @@ fun DatedScreenshotsScreen(
         else items.filter {
             it.displayName.contains(query, ignoreCase = true) ||
             it.category.contains(query, ignoreCase = true) ||
-            (it.ocrText?.contains(query, ignoreCase = true) == true)
+            (it.ocrText?.contains(query, ignoreCase = true) == true) ||
+            (it.summary?.contains(query, ignoreCase = true) == true) ||
+            (it.extractedTitle?.contains(query, ignoreCase = true) == true) ||
+            (it.extractedLocation?.contains(query, ignoreCase = true) == true)
         }
         if (selectedCategoryFilter != "All") {
             list = list.filter { it.category.equals(selectedCategoryFilter, ignoreCase = true) }
@@ -159,8 +162,8 @@ fun DatedScreenshotsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFFF8EDF0))
-                                .border(1.dp, Color(0xFFF0DCE2), RoundedCornerShape(14.dp))
+                                .background(SnapTaskColors.DarkCard)
+                                .border(1.dp, SnapTaskColors.GoldenBorder, RoundedCornerShape(14.dp))
                                 .clickable(role = Role.Button, onClick = { onDeleteCategory(selectedCategoryFilter) })
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -178,13 +181,13 @@ fun DatedScreenshotsScreen(
                                 Text(
                                     text = "Delete all in $selectedCategoryFilter",
                                     style = TabLabel,
-                                    color = SnapTaskColors.Burgundy,
+                                    color = SnapTaskColors.GoldenYellowLight,
                                 )
                             }
                             Text(
                                 text = "${filteredItems.size} items",
                                 style = RecordMeta,
-                                color = SnapTaskColors.Burgundy,
+                                color = SnapTaskColors.GoldenYellowLight,
                             )
                         }
                         Spacer(Modifier.height(10.dp))
@@ -228,8 +231,8 @@ fun DatedScreenshotsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(SnapTaskColors.Surface)
-                                    .border(1.dp, Color(0xFFF0EAE8), RoundedCornerShape(18.dp))
+                                    .background(SnapTaskColors.DarkCard)
+                                    .border(1.dp, SnapTaskColors.DarkCardBorder, RoundedCornerShape(18.dp))
                                     .padding(32.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -241,7 +244,7 @@ fun DatedScreenshotsScreen(
                                         modifier = Modifier
                                             .size(54.dp)
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(Color(0xFFF8EDF0)),
+                                            .background(SnapTaskColors.GoldenSoft),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Image(
@@ -266,10 +269,12 @@ fun DatedScreenshotsScreen(
                         }
                     } else {
                         items(filteredItems, key = { it.id }) { item ->
+                            val confPct = (item.confidence * 100).toInt()
+                            val sensText = if (item.isSensitive) " · ⚠ Sensitive" else ""
                             LibraryRecordRow(
                                 category = item.category,
-                                title = item.displayName,
-                                meta = "${formatFileSize(item.size)} · Confidence ${(item.confidence * 100).toInt()}%",
+                                title = item.extractedTitle ?: item.displayName,
+                                meta = "${formatFileSize(item.size)} · $confPct% confidence$sensText",
                                 contentUri = item.contentUri,
                                 onClick = { onSelectRecord(item.id) },
                                 onDelete = { onDeleteRecord(item.id) },
@@ -402,18 +407,22 @@ private fun PillTab(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) SnapTaskColors.Burgundy else SnapTaskColors.Surface
-    val textColor = if (selected) Color.White else SnapTaskColors.TextSecondary
+    val bg = if (selected) SnapTaskColors.GoldenYellow else SnapTaskColors.DarkCard
+    val textColor = if (selected) SnapTaskColors.TextDark else SnapTaskColors.TextSecondary
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
-            .border(1.dp, if (selected) SnapTaskColors.Burgundy else Color(0xFFF0EAE8), RoundedCornerShape(999.dp))
+            .border(1.dp, if (selected) SnapTaskColors.GoldenYellowDark else SnapTaskColors.DarkCardBorder, RoundedCornerShape(999.dp))
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, style = TabLabel, color = textColor)
+        Text(
+            text = label,
+            style = TabLabel.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold),
+            color = textColor,
+        )
     }
 }
 
@@ -426,15 +435,15 @@ private fun CategoryFolderCard(
     onClick: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(SnapTaskColors.Surface)
-            .border(1.dp, Color(0xFFF0EAE8), shape)
+            .background(SnapTaskColors.WhiteCard)
+            .border(1.dp, Color(0xFFE5E7EB), shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(16.dp),
+            .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
@@ -451,7 +460,7 @@ private fun CategoryFolderCard(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (count > 0) Color(0xFFF8EDF0) else Color(0xFFF5F3F0)),
+                        .background(if (count > 0) Color(0xFFFFF3D6) else Color(0xFFF3F4F6)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -464,13 +473,13 @@ private fun CategoryFolderCard(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = category,
-                        style = RecordTitle,
-                        color = SnapTaskColors.TextPrimary,
+                        style = RecordTitle.copy(fontWeight = FontWeight.Bold),
+                        color = SnapTaskColors.TextDark,
                     )
                     Text(
                         text = if (count == 0) "Empty folder · 0 screenshots" else "$count screenshots · $sizeFormatted",
                         style = RecordMeta,
-                        color = if (count > 0) SnapTaskColors.TextSecondary else Color(0xFF9E9296),
+                        color = if (count > 0) SnapTaskColors.TextDarkSecondary else Color(0xFF9E9296),
                     )
                 }
             }
@@ -480,6 +489,7 @@ private fun CategoryFolderCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFFF3F4F6))
                         .clickable(role = Role.Button, onClick = onDelete),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -512,7 +522,7 @@ private fun CategoryFolderCard(
                         modifier = Modifier
                             .size(width = 56.dp, height = 66.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFEDE7DE)),
+                            .background(Color(0xFFE5E7EB)),
                     )
                 }
             }
@@ -533,8 +543,8 @@ private fun LibraryRecordRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(SnapTaskColors.Surface)
-            .border(1.dp, Color(0xFFF0EAE8), RoundedCornerShape(16.dp))
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -547,13 +557,13 @@ private fun LibraryRecordRow(
             modifier = Modifier
                 .size(width = 44.dp, height = 54.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFFEDE7DE)),
+                .background(SnapTaskColors.DarkCardElevated),
         )
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(text = category, style = CategoryTag, color = SnapTaskColors.Burgundy)
+            Text(text = category, style = CategoryTag, color = SnapTaskColors.GoldenYellowLight)
             Text(text = title, style = RecordTitle, color = SnapTaskColors.TextPrimary)
             Text(text = meta, style = RecordMeta, color = SnapTaskColors.TextSecondary)
         }

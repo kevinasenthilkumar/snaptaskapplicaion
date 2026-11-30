@@ -40,12 +40,13 @@ import com.example.snaptask.ui.theme.InterFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
 import com.example.snaptask.ui.theme.SnapTaskType
 
+import androidx.compose.foundation.border
 // Colors used only on this screen
 private object HowDatedColors {
-    val TicketBackground = Color(0xFF3C1524)
-    val TicketMuted = Color(0xFFE5B6C3)
-    val Barcode = Color(0xFFF3E1E5)
-    val Tint = Color(0xFFF8EDF0)
+    val TicketBackground = Color(0xFF161A23)
+    val TicketMuted = Color(0xFF9AA3B5)
+    val Barcode = Color(0xFF2B3242)
+    val Tint = Color(0x20FAB818)
 }
 
 private fun inter(
@@ -184,11 +185,13 @@ private fun HowDatedAppBar(onBack: () -> Unit) {
 
 @Composable
 private fun ScreenshotRecord() {
+    val shape = RoundedCornerShape(18.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -273,11 +276,13 @@ private fun TicketThumbnail() {
 
 @Composable
 private fun RetentionTimeline() {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -338,11 +343,13 @@ private fun TimelineEvent(date: String, title: String, body: String) {
 
 @Composable
 private fun InformationNote() {
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(HowDatedColors.Tint)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.GoldenBorder, shape)
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top,
@@ -355,7 +362,7 @@ private fun InformationNote() {
         Text(
             text = "Categorization runs on your phone with on-device AI. Your photos stay private.",
             style = NoteText,
-            color = SnapTaskColors.Burgundy,
+            color = SnapTaskColors.GoldenYellowLight,
             modifier = Modifier.weight(1f),
         )
     }

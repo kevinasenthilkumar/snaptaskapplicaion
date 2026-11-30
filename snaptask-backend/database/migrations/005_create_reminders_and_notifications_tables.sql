@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS `reminders` (
     `dated_item_id` BIGINT UNSIGNED NULL,
     `title` VARCHAR(255) NOT NULL,
     `note` TEXT NULL,
-    `trigger_at` TIMESTAMP NOT NULL,
+    `trigger_at` TIMESTAMP NULL DEFAULT NULL,
     `snooze_count` INT NOT NULL DEFAULT 0,
     `status` ENUM('pending', 'triggered', 'snoozed', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
     `snoozed_until` TIMESTAMP NULL,

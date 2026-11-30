@@ -23,6 +23,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import com.example.snaptask.ui.components.formatFileSize
+import com.example.snaptask.ui.theme.SnapTaskColors
+import com.example.snaptask.ui.theme.SnaptaskTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import com.example.snaptask.ui.auth.CreateAccountScreen
 import com.example.snaptask.ui.auth.LoginScreen
 import com.example.snaptask.ui.auth.MyProfileScreen
@@ -52,11 +56,14 @@ import com.example.snaptask.ui.settings.CleanupRulesScreen
 import com.example.snaptask.ui.settings.PermissionsPrivacyScreen
 import com.example.snaptask.ui.settings.SettingsScreen
 import com.example.snaptask.ui.welcome.WelcomeScreen
+import com.example.snaptask.ui.game.*
 import com.example.snaptask.viewmodel.AuthViewModel
 import com.example.snaptask.viewmodel.DatedItemsViewModel
 import com.example.snaptask.viewmodel.HomeViewModel
 import com.example.snaptask.viewmodel.NonDatedItemsViewModel
 import com.example.snaptask.viewmodel.ScreenshotViewModel
+import com.example.snaptask.viewmodel.GameViewModel
+import com.example.snaptask.viewmodel.CombinedGameViewModel
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Navigation destinations
@@ -93,6 +100,9 @@ private enum class Screen {
     CleanupRules,
     PermissionsPrivacy,
     MyProfile,
+    // ── Gamification / Game Zone ────────────────────────────────────────────
+    CombinedGame,
+    GameStreakHistory,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -136,10 +146,36 @@ fun SnapTaskApp() {
     )
     val scanState by screenshotViewModel.uiState.collectAsState()
     val allScreenshots by screenshotViewModel.allScreenshots.collectAsState()
+    val trashedScreenshots by screenshotViewModel.trashedScreenshots.collectAsState()
     val totalCount by screenshotViewModel.totalCount.collectAsState()
+
+    val gameViewModel: GameViewModel = viewModel(
+        factory = GameViewModel.Factory(app.container.gameRepository)
+    )
+    val gameStreak by gameViewModel.streak.collectAsState()
+    val streakDays by gameViewModel.streakDays.collectAsState()
+
+    val combinedGameViewModel: CombinedGameViewModel = viewModel(
+        factory = CombinedGameViewModel.Factory(
+            app.container.gameRepository,
+            app.container.mediaCleaner
+        )
+    )
+    val combinedGameState by combinedGameViewModel.state.collectAsState()
+
+    val combinedGameDeleteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            combinedGameViewModel.onDeletionConfirmed()
+        } else {
+            combinedGameViewModel.onDeletionCancelled()
+        }
+    }
 
     var screen by rememberSaveable { mutableStateOf(Screen.Splash) }
     var pendingDeleteIds by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var pendingDeleteUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pendingDeleteCategoryName by remember { mutableStateOf<String?>(null) }
     var pendingDeleteSizeFormatted by remember { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
@@ -156,9 +192,15 @@ fun SnapTaskApp() {
                 coroutineScope.launch {
                     app.container.mediaCleaner.onTrashConfirmed(pendingDeleteIds)
                     pendingDeleteIds = emptyList()
+                    pendingDeleteUris = emptyList()
                     pendingDeleteCategoryName = null
+                    screenshotViewModel.refresh()
                 }
             }
+        } else {
+            pendingDeleteIds = emptyList()
+            pendingDeleteUris = emptyList()
+            pendingDeleteCategoryName = null
         }
     }
 
@@ -167,12 +209,39 @@ fun SnapTaskApp() {
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             if (pendingDeleteIds.isNotEmpty()) {
+                val ids = pendingDeleteIds
+                val uris = pendingDeleteUris
                 coroutineScope.launch {
-                    app.container.mediaCleaner.onPermanentDeleteConfirmed(pendingDeleteIds)
+                    app.container.mediaCleaner.onPermanentDeleteConfirmed(uris, ids)
                     pendingDeleteIds = emptyList()
+                    pendingDeleteUris = emptyList()
                     pendingDeleteCategoryName = null
+                    screenshotViewModel.refresh()
                 }
             }
+        } else {
+            pendingDeleteIds = emptyList()
+            pendingDeleteUris = emptyList()
+            pendingDeleteCategoryName = null
+        }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            if (pendingDeleteIds.isNotEmpty()) {
+                val ids = pendingDeleteIds
+                coroutineScope.launch {
+                    app.container.mediaCleaner.onRestoreConfirmed(ids)
+                    pendingDeleteIds = emptyList()
+                    pendingDeleteUris = emptyList()
+                    screenshotViewModel.refresh()
+                }
+            }
+        } else {
+            pendingDeleteIds = emptyList()
+            pendingDeleteUris = emptyList()
         }
     }
 
@@ -180,6 +249,7 @@ fun SnapTaskApp() {
         val target = allScreenshots.firstOrNull { it.id == id } ?: return
         pendingDeleteCategoryName = null
         pendingDeleteIds = listOf(id)
+        pendingDeleteUris = try { listOf(Uri.parse(target.contentUri)) } catch (_: Exception) { emptyList() }
         pendingDeleteSizeFormatted = formatFileSize(target.size)
         screen = Screen.DeleteConfirmation
     }
@@ -189,6 +259,9 @@ fun SnapTaskApp() {
         if (targets.isEmpty()) return
         pendingDeleteCategoryName = categoryName
         pendingDeleteIds = targets.map { it.id }
+        pendingDeleteUris = targets.mapNotNull {
+            try { Uri.parse(it.contentUri) } catch (_: Exception) { null }
+        }
         pendingDeleteSizeFormatted = formatFileSize(targets.sumOf { it.size })
         screen = Screen.DeleteConfirmation
     }
@@ -239,7 +312,12 @@ fun SnapTaskApp() {
     }
 
     // ── Screen routing ────────────────────────────────────────────────────────
-    when (screen) {
+    SnaptaskTheme {
+        Surface(
+            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+            color = SnapTaskColors.Background,
+        ) {
+            when (screen) {
 
         Screen.Splash -> SplashScreen(
             onAuthenticated = { screen = Screen.HomeDashboard },
@@ -395,6 +473,7 @@ fun SnapTaskApp() {
             HomeDashboardScreen(
                 totalCount = totalCount,
                 screenshots = allScreenshots,
+                streakCount = gameStreak.currentStreak,
                 onStartScan = ::onStartScanFlow,
                 onOpenCategory = { cat ->
                     selectedCategory = cat
@@ -405,6 +484,15 @@ fun SnapTaskApp() {
                     selectedScreenshotId = id
                     val item = allScreenshots.find { it.id == id }
                     screen = if (item?.eventDate != null) Screen.DatedDetail else Screen.NonDatedDetail
+                },
+                onStartGame = {
+                    combinedGameViewModel.startCombinedSession {
+                        screen = Screen.CombinedGame
+                    }
+                },
+                onOpenStreakCalendar = {
+                    gameViewModel.refreshStreak()
+                    screen = Screen.GameStreakHistory
                 },
                 onTabSelected = ::handleBottomTab,
             )
@@ -450,6 +538,7 @@ fun SnapTaskApp() {
                 onBack = { screen = Screen.DatedScreenshots },
                 onKeepThis = { screen = Screen.DatedScreenshots },
                 onDelete = ::requestDeleteScreenshot,
+                onCategoryChange = { id, cat -> screenshotViewModel.correctCategory(id, cat) },
                 onTabSelected = ::handleBottomTab,
             )
         }
@@ -492,6 +581,9 @@ fun SnapTaskApp() {
                 onDeleteConfirmed = { ids ->
                     val targets = allScreenshots.filter { it.id in ids }
                     pendingDeleteIds = ids
+                    pendingDeleteUris = targets.mapNotNull {
+                        try { Uri.parse(it.contentUri) } catch (_: Exception) { null }
+                    }
                     pendingDeleteCategoryName = null
                     pendingDeleteSizeFormatted = formatFileSize(targets.sumOf { it.size })
                     screen = Screen.DeleteConfirmation
@@ -503,6 +595,7 @@ fun SnapTaskApp() {
         Screen.DeleteConfirmation -> {
             BackHandler {
                 pendingDeleteIds = emptyList()
+                pendingDeleteUris = emptyList()
                 pendingDeleteCategoryName = null
                 screen = Screen.HomeDashboard
             }
@@ -511,20 +604,31 @@ fun SnapTaskApp() {
                 categoryName = pendingDeleteCategoryName,
                 sizeFormatted = pendingDeleteSizeFormatted,
                 onConfirmDelete = {
-                    val targets = allScreenshots.filter { it.id in pendingDeleteIds }
-                    val uris = targets.map { Uri.parse(it.contentUri) }
+                    val ids = pendingDeleteIds
+                    val uris = if (pendingDeleteUris.isNotEmpty()) {
+                        pendingDeleteUris
+                    } else {
+                        allScreenshots.filter { it.id in ids }.mapNotNull {
+                            try { Uri.parse(it.contentUri) } catch (_: Exception) { null }
+                        }
+                    }
+                    pendingDeleteUris = uris
+
                     val launched = app.container.mediaCleaner.requestTrash(uris, trashLauncher)
                     if (!launched) {
                         coroutineScope.launch {
-                            app.container.mediaCleaner.onTrashConfirmed(pendingDeleteIds)
+                            app.container.mediaCleaner.onTrashConfirmed(ids)
                             pendingDeleteIds = emptyList()
+                            pendingDeleteUris = emptyList()
                             pendingDeleteCategoryName = null
+                            screenshotViewModel.refresh()
                         }
                     }
                     screen = Screen.HomeDashboard
                 },
                 onCancel = {
                     pendingDeleteIds = emptyList()
+                    pendingDeleteUris = emptyList()
                     pendingDeleteCategoryName = null
                     screen = Screen.HomeDashboard
                 },
@@ -548,15 +652,26 @@ fun SnapTaskApp() {
 
         Screen.RecentlyDeleted -> {
             BackHandler { screen = Screen.Settings }
-            val trashedItems = allScreenshots.filter { it.status == "trashed" }
+            val trashedItems = trashedScreenshots
             RecentlyDeletedScreen(
                 trashedItems = trashedItems,
                 onBack = { screen = Screen.Settings },
                 onRestoreAll = {
                     val ids = trashedItems.map { it.id }
                     if (ids.isNotEmpty()) {
-                        coroutineScope.launch {
-                            app.container.mediaCleaner.onRestoreConfirmed(ids)
+                        val uris = trashedItems.mapNotNull {
+                            try { Uri.parse(it.contentUri) } catch (_: Exception) { null }
+                        }
+                        pendingDeleteIds = ids
+                        pendingDeleteUris = uris
+                        val launched = app.container.mediaCleaner.requestRestore(uris, restoreLauncher)
+                        if (!launched) {
+                            coroutineScope.launch {
+                                app.container.mediaCleaner.onRestoreConfirmed(ids)
+                                pendingDeleteIds = emptyList()
+                                pendingDeleteUris = emptyList()
+                                screenshotViewModel.refresh()
+                            }
                         }
                     }
                     screen = Screen.Settings
@@ -564,13 +679,18 @@ fun SnapTaskApp() {
                 onDeleteForever = {
                     val ids = trashedItems.map { it.id }
                     if (ids.isNotEmpty()) {
-                        val uris = trashedItems.map { Uri.parse(it.contentUri) }
+                        val uris = trashedItems.mapNotNull {
+                            try { Uri.parse(it.contentUri) } catch (_: Exception) { null }
+                        }
                         pendingDeleteIds = ids
+                        pendingDeleteUris = uris
                         val launched = app.container.mediaCleaner.requestPermanentDelete(uris, permanentDeleteLauncher)
                         if (!launched) {
                             coroutineScope.launch {
-                                app.container.mediaCleaner.onPermanentDeleteConfirmed(ids)
+                                app.container.mediaCleaner.onPermanentDeleteConfirmed(uris, ids)
                                 pendingDeleteIds = emptyList()
+                                pendingDeleteUris = emptyList()
+                                screenshotViewModel.refresh()
                             }
                         }
                     }
@@ -633,6 +753,39 @@ fun SnapTaskApp() {
                 userName = authState.userName ?: "",
                 userEmail = authState.userEmail ?: "",
             )
+        }
+
+        // ── Gamification / Combined Game ─────────────────────────────────────
+        Screen.CombinedGame -> {
+            BackHandler {
+                combinedGameViewModel.reset()
+                screenshotViewModel.refresh()
+                screen = Screen.HomeDashboard
+            }
+            CombinedGameScreen(
+                state = combinedGameState,
+                deleteLauncher = combinedGameDeleteLauncher,
+                onPuzzleCompleted = { combinedGameViewModel.onPuzzleCompleted() },
+                onKeep = { combinedGameViewModel.onKeep() },
+                onDelete = { combinedGameViewModel.onDeleteRequested(combinedGameDeleteLauncher) },
+                onBackToHome = {
+                    combinedGameViewModel.reset()
+                    gameViewModel.refreshStreak()
+                    screenshotViewModel.refresh()
+                    screen = Screen.HomeDashboard
+                },
+            )
+        }
+
+        Screen.GameStreakHistory -> {
+            BackHandler { screen = Screen.HomeDashboard }
+            GameStreakScreen(
+                streak = gameStreak,
+                streakDays = streakDays,
+                onBack = { screen = Screen.HomeDashboard },
+            )
+        }
+    }
         }
     }
 }

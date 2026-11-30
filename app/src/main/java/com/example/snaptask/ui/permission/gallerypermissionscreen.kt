@@ -50,11 +50,11 @@ import com.example.snaptask.ui.theme.SnapTaskType
 
 // Colors used only on this screen
 private object PermissionColors {
-    val Scrim = Color(0xFF26141B).copy(alpha = 0.46f)
-    val DialogBackground = Color(0xFFFFF8F6)
-    val EmblemDisc = Color(0xFFF3E1E5)
-    val IconTile = Color(0xFFF8EDF0)
-    val Border = Color(0xFFE9DFDF)
+    val Scrim = Color(0xCC000000)
+    val DialogBackground = Color(0xFF151924)
+    val EmblemDisc = Color(0x33FAB818)
+    val IconTile = Color(0x26FAB818)
+    val Border = Color(0xFF232A3B)
 }
 
 private fun inter(

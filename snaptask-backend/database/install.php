@@ -50,6 +50,7 @@ try {
     $pdo = new PDO("mysql:host={$dbHost};port={$dbPort};charset=utf8mb4", $dbUser, $dbPass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true,
     ]);
 
     if ($isFresh) {
@@ -70,7 +71,9 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
     // Get applied migrations
-    $applied = $pdo->query("SELECT `migration` FROM `migrations`")->fetchAll(PDO::FETCH_COLUMN);
+    $stmtApplied = $pdo->query("SELECT `migration` FROM `migrations`");
+    $applied = $stmtApplied->fetchAll(PDO::FETCH_COLUMN);
+    $stmtApplied->closeCursor();
 
     // 3. Scan & Run Migrations
     $migrationsDir = __DIR__ . '/migrations';
@@ -78,7 +81,9 @@ try {
     sort($files);
 
     $batch = 1;
-    $maxBatch = $pdo->query("SELECT MAX(`batch`) FROM `migrations`")->fetchColumn();
+    $stmtMax = $pdo->query("SELECT MAX(`batch`) FROM `migrations`");
+    $maxBatch = $stmtMax->fetchColumn();
+    $stmtMax->closeCursor();
     if ($maxBatch !== false && $maxBatch !== null) {
         $batch = (int)$maxBatch + 1;
     }
@@ -93,8 +98,11 @@ try {
         }
 
         echo "  [>] Migrating: {$filename} ... ";
-        $sql = file_get_contents($file);
-        $pdo->exec($sql);
+        $sql = preg_replace('/^\xEF\xBB\xBF/', '', file_get_contents($file));
+        $stmtMig = $pdo->query($sql);
+        if ($stmtMig) {
+            $stmtMig->closeCursor();
+        }
 
         $stmt = $pdo->prepare("INSERT INTO `migrations` (`migration`, `batch`) VALUES (?, ?)");
         $stmt->execute([$filename, $batch]);
@@ -117,8 +125,11 @@ try {
         foreach ($seederFiles as $seeder) {
             $filename = basename($seeder);
             echo "  [>] Seeding: {$filename} ... ";
-            $sql = file_get_contents($seeder);
-            $pdo->exec($sql);
+            $sql = preg_replace('/^\xEF\xBB\xBF/', '', file_get_contents($seeder));
+            $stmtSeed = $pdo->query($sql);
+            if ($stmtSeed) {
+                $stmtSeed->closeCursor();
+            }
             echo "DONE\n";
         }
 

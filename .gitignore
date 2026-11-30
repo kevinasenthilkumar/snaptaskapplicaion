@@ -1,6 +1,19 @@
 *.iml
 .gradle
 /local.properties
+
+# Python / Virtual Environments / Caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.whl
+.pytest_cache/
+snaptask-ai/venv/
+
+# Backend temporary storage
+snaptask-backend/storage/framework/ratelimit/
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -13,3 +26,16 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Python / Virtual Environments / Caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.whl
+.pytest_cache/
+snaptask-ai/venv/
+
+# Backend temporary storage
+snaptask-backend/storage/framework/ratelimit/

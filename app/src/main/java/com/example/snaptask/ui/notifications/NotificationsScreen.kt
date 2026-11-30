@@ -2,6 +2,7 @@ package com.example.snaptask.ui.notifications
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -170,14 +171,15 @@ private fun PillChip(label: String, selected: Boolean) {
         modifier = Modifier
             .height(34.dp)
             .clip(shape)
-            .background(if (selected) SnapTaskColors.Burgundy else SnapTaskColors.Surface)
+            .background(if (selected) SnapTaskColors.GoldenYellow else SnapTaskColors.DarkCard)
+            .border(1.dp, if (selected) SnapTaskColors.GoldenYellowDark else SnapTaskColors.DarkCardBorder, shape)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = inter(13.sp),
-            color = if (selected) Color.White else SnapTaskColors.TextSecondary,
+            style = inter(13.sp, if (selected) FontWeight.Bold else FontWeight.Normal),
+            color = if (selected) SnapTaskColors.TextDark else SnapTaskColors.TextSecondary,
         )
     }
 }
@@ -189,11 +191,13 @@ private fun NotificationCard(
     time: String,
     onAction: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -216,7 +220,7 @@ private fun NotificationCard(
         Text(
             text = "Review screenshots →",
             style = inter(13.sp, FontWeight.SemiBold),
-            color = SnapTaskColors.Burgundy,
+            color = SnapTaskColors.GoldenYellowLight,
             modifier = Modifier.clickable(role = Role.Button, onClick = onAction),
         )
     }

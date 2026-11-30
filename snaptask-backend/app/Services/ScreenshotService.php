@@ -7,28 +7,19 @@ use App\Core\Logger;
 use App\Helpers\FileUpload;
 use App\Helpers\HashHelper;
 use App\Models\Screenshot;
-use App\Repositories\DatedItemRepository;
-use App\Repositories\NonDatedItemRepository;
 use App\Repositories\NotificationRepository;
-use App\Repositories\ReminderRepository;
 use App\Repositories\ScreenshotRepository;
 use App\Repositories\TrashRepository;
 
 class ScreenshotService
 {
     private ScreenshotRepository $screenshotRepo;
-    private DatedItemRepository $datedItemRepo;
-    private NonDatedItemRepository $nonDatedItemRepo;
-    private ReminderRepository $reminderRepo;
     private NotificationRepository $notificationRepo;
     private AiServiceClient $aiClient;
 
     public function __construct()
     {
         $this->screenshotRepo = new ScreenshotRepository();
-        $this->datedItemRepo = new DatedItemRepository();
-        $this->nonDatedItemRepo = new NonDatedItemRepository();
-        $this->reminderRepo = new ReminderRepository();
         $this->notificationRepo = new NotificationRepository();
         $this->aiClient = new AiServiceClient();
     }
@@ -56,12 +47,18 @@ class ScreenshotService
             'file_size' => $stored['file_size'],
             'width' => $stored['width'],
             'height' => $stored['height'],
-            'category' => 'unclassified',
+            'category' => 'Other',
             'status' => 'pending',
             'captured_at' => $capturedAt ?: date('Y-m-d H:i:s'),
         ]);
 
-        return $screenshot;
+        // Immediate AI pipeline analysis upon upload
+        try {
+            return $this->analyze($screenshot->id, $userId);
+        } catch (\Throwable $e) {
+            Logger::warning("Immediate AI analysis failed for screenshot {$screenshot->id}: " . $e->getMessage());
+            return $this->screenshotRepo->findById($screenshot->id, $userId) ?: $screenshot;
+        }
     }
 
     public function analyze(int $screenshotId, int $userId): Screenshot
@@ -76,14 +73,15 @@ class ScreenshotService
             throw new \RuntimeException('Screenshot physical file missing from storage.');
         }
 
-        // Call Python AI Microservice
+        // Call Python AI Microservice Full Pipeline
         $aiResult = $this->aiClient->analyzeScreenshot($fullPath);
 
         if (!$aiResult || empty($aiResult['success'])) {
-            // Fallback: heuristic analysis if AI service is temporarily unavailable
+            // Fallback: simple heuristic update if AI service is temporarily unavailable
             $updateData = [
                 'status' => 'classified',
-                'category' => 'unclassified',
+                'category' => 'Other',
+                'confidence' => 0.50,
                 'extracted_title' => pathinfo($screenshot->file_name, PATHINFO_FILENAME),
             ];
             $this->screenshotRepo->update($screenshotId, $userId, $updateData);
@@ -91,20 +89,28 @@ class ScreenshotService
         }
 
         $data = $aiResult['data'] ?? [];
-        $category = $data['category'] ?? 'unclassified';
-        $confidence = (float)($data['classification_confidence'] ?? 0.85);
+        $category = $data['category'] ?? 'Other';
+        $confidence = (float)($data['confidence'] ?? ($data['classification_confidence'] ?? 0.85));
+        $alternatives = $data['alternatives'] ?? [];
         $ocrText = $data['ocr_text'] ?? '';
         $title = !empty($data['extracted_title']) ? $data['extracted_title'] : 'Screenshot ' . date('M d');
-        $desc = $data['extracted_description'] ?? null;
+        $desc = $data['summary'] ?? ($data['extracted_description'] ?? null);
         $extractedDate = $data['extracted_date'] ?? null;
         $extractedTime = $data['extracted_time'] ?? null;
         $location = $data['extracted_location'] ?? null;
         $amount = isset($data['extracted_amount']) ? (float)$data['extracted_amount'] : null;
-        $currency = $data['extracted_currency'] ?? 'USD';
+        $currency = $data['extracted_currency'] ?? 'INR';
+        $extractedMeta = $data['extracted_metadata'] ?? [];
+        $summary = $data['summary'] ?? null;
+        $isSensitive = !empty($data['is_sensitive']) ? 1 : 0;
+        $sensitiveTypes = $data['sensitive_types'] ?? [];
+        $perceptualHash = $data['perceptual_hash'] ?? $screenshot->perceptual_hash;
 
         $updateData = [
             'category' => $category,
             'classification_confidence' => $confidence,
+            'confidence' => $confidence,
+            'alternatives_json' => $alternatives,
             'ocr_text' => $ocrText,
             'extracted_title' => $title,
             'extracted_description' => $desc,
@@ -113,63 +119,127 @@ class ScreenshotService
             'extracted_location' => $location,
             'extracted_amount' => $amount,
             'extracted_currency' => $currency,
+            'extracted_metadata_json' => $extractedMeta,
+            'summary' => $summary,
+            'is_sensitive' => $isSensitive,
+            'sensitive_types_json' => $sensitiveTypes,
+            'perceptual_hash' => $perceptualHash,
             'status' => 'classified',
             'ai_metadata' => $data['ai_metadata'] ?? [],
         ];
 
         $this->screenshotRepo->update($screenshotId, $userId, $updateData);
 
-        // Auto-create category record
-        if ($category === 'dated' && $extractedDate) {
-            $subCategory = $data['sub_category'] ?? 'event';
-            $datedItem = $this->datedItemRepo->create([
-                'user_id' => $userId,
-                'screenshot_id' => $screenshotId,
-                'title' => $title,
-                'description' => $desc,
-                'category' => $subCategory,
-                'event_date' => $extractedDate,
-                'event_time' => $extractedTime,
-                'location' => $location,
-                'amount' => $amount,
-                'currency' => $currency,
-                'priority' => 'medium',
-                'status' => 'active',
-                'reminder_enabled' => 1,
-                'reminder_at' => "{$extractedDate} 09:00:00",
-            ]);
-
-            // Auto-schedule Reminder on the event date (or 1 day prior)
-            $this->reminderRepo->create([
-                'user_id' => $userId,
-                'dated_item_id' => $datedItem->id,
-                'title' => "Reminder: {$title}",
-                'note' => "Upcoming event on {$extractedDate}",
-                'trigger_at' => "{$extractedDate} 09:00:00",
-                'status' => 'pending',
-            ]);
-        } elseif ($category === 'non_dated') {
-            $subCategory = $data['sub_category'] ?? 'idea';
-            $this->nonDatedItemRepo->create([
-                'user_id' => $userId,
-                'screenshot_id' => $screenshotId,
-                'title' => $title,
-                'description' => $desc,
-                'category' => $subCategory,
-                'content_text' => $ocrText,
-                'is_favorite' => 0,
-                'color_label' => '#EDE7DE',
-                'ai_metadata' => $data['ai_metadata'] ?? [],
-            ]);
+        // Save dense vector embedding for semantic search
+        if (!empty($data['vector_embedding']) && is_array($data['vector_embedding'])) {
+            $this->screenshotRepo->saveEmbedding($userId, $screenshotId, $data['vector_embedding']);
         }
 
-        // Send push/inbox notification
+        // Send inbox notification
         $this->notificationRepo->create([
             'user_id' => $userId,
             'type' => 'screenshot_classified',
-            'title' => "Classified as " . ucfirst(str_replace('_', ' ', $category)),
-            'body' => "\"{$title}\" has been analyzed and categorized.",
+            'title' => "Categorized as {$category}",
+            'body' => "\"{$title}\" analyzed and filed into {$category}.",
             'data' => ['screenshot_id' => $screenshotId, 'category' => $category],
+        ]);
+
+        return $this->screenshotRepo->findById($screenshotId, $userId);
+    }
+
+    public function searchSemantic(string $query, int $userId): array
+    {
+        $candidates = $this->screenshotRepo->getActiveForSemanticSearch($userId);
+        if (empty($candidates)) {
+            return [];
+        }
+
+        $res = $this->aiClient->semanticSearch($query, $candidates);
+        if (!$res || empty($res['data']['results'])) {
+            // Fallback to keyword search
+            return array_map(fn($s) => $s->toArray(), $this->screenshotRepo->search($userId, $query));
+        }
+
+        $rankedIds = array_column($res['data']['results'], 'id');
+        $scoresById = array_column($res['data']['results'], 'similarity_score', 'id');
+
+        $resultList = [];
+        foreach ($rankedIds as $id) {
+            $s = $this->screenshotRepo->findById((int)$id, $userId);
+            if ($s) {
+                $arr = $s->toArray();
+                $arr['similarity_score'] = $scoresById[$id] ?? 0.0;
+                $resultList[] = $arr;
+            }
+        }
+        return $resultList;
+    }
+
+    public function getDuplicates(int $userId): array
+    {
+        $items = $this->screenshotRepo->getAllActiveForDuplicates($userId);
+        if (empty($items)) {
+            return ['exact_duplicate_groups' => [], 'near_duplicate_groups' => []];
+        }
+
+        $formatted = array_map(fn($it) => [
+            'id' => (int)$it['id'],
+            'file_hash' => (string)$it['file_hash'],
+            'perceptual_hash' => (string)$it['perceptual_hash'],
+        ], $items);
+
+        $res = $this->aiClient->detectDuplicates($formatted);
+        if (!$res || empty($res['data'])) {
+            return ['exact_duplicate_groups' => [], 'near_duplicate_groups' => []];
+        }
+
+        // Hydrate groups with screenshot objects
+        $data = $res['data'];
+        $hydrate = function(array $ids) use ($userId): array {
+            $screenshots = [];
+            foreach ($ids as $id) {
+                $s = $this->screenshotRepo->findById((int)$id, $userId);
+                if ($s) {
+                    $screenshots[] = $s->toArray();
+                }
+            }
+            return $screenshots;
+        };
+
+        if (!empty($data['exact_duplicate_groups'])) {
+            foreach ($data['exact_duplicate_groups'] as &$grp) {
+                $grp['screenshots'] = $hydrate($grp['ids'] ?? []);
+            }
+        }
+        if (!empty($data['near_duplicate_groups'])) {
+            foreach ($data['near_duplicate_groups'] as &$grp) {
+                $grp['screenshots'] = $hydrate($grp['duplicate_ids'] ?? []);
+            }
+        }
+
+        return $data;
+    }
+
+    public function correctCategory(int $screenshotId, string $newCategory, int $userId): Screenshot
+    {
+        $screenshot = $this->screenshotRepo->findById($screenshotId, $userId);
+        if (!$screenshot) {
+            throw new \InvalidArgumentException('Screenshot not found.');
+        }
+
+        $origCategory = $screenshot->category;
+        $origConf = $screenshot->confidence > 0 ? $screenshot->confidence : $screenshot->classification_confidence;
+
+        // Log user correction for future ML retraining
+        $this->screenshotRepo->logCorrection($userId, $screenshotId, $origCategory, $origConf, $newCategory, substr($screenshot->ocr_text ?? '', 0, 300));
+        $this->aiClient->logCorrection($screenshotId, $origCategory, $origConf, $newCategory, substr($screenshot->ocr_text ?? '', 0, 300));
+
+        // Update screenshot record
+        $this->screenshotRepo->update($screenshotId, $userId, [
+            'category' => $newCategory,
+            'user_corrected_category' => $newCategory,
+            'user_corrected_at' => date('Y-m-d H:i:s'),
+            'confidence' => 1.0,
         ]);
 
         return $this->screenshotRepo->findById($screenshotId, $userId);
@@ -195,7 +265,6 @@ class ScreenshotService
             throw new \InvalidArgumentException('Screenshot not found.');
         }
 
-        $trashRepo = new TrashRepository();
         $this->screenshotRepo->softDelete($id, $userId);
 
         $purgeDueAt = date('Y-m-d H:i:s', strtotime('+30 days'));
@@ -215,4 +284,3 @@ class ScreenshotService
         ]);
     }
 }
-

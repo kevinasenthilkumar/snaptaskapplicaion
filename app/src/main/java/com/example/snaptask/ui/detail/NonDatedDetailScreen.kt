@@ -111,7 +111,7 @@ fun NonDatedDetailScreen(
                         .fillMaxWidth()
                         .height(220.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFFEDE7DE)),
+                        .background(SnapTaskColors.DarkCardElevated),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (screenshot?.contentUri != null) {
@@ -157,11 +157,13 @@ fun NonDatedDetailScreen(
                     }
                 }
 
+                val cardShape = RoundedCornerShape(20.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(SnapTaskColors.Surface)
+                        .clip(cardShape)
+                        .background(SnapTaskColors.DarkCard)
+                        .border(1.dp, SnapTaskColors.DarkCardBorder, cardShape)
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -190,8 +192,8 @@ fun NonDatedDetailScreen(
                             .weight(1f)
                             .height(52.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(SnapTaskColors.Surface)
-                            .border(1.dp, Color(0xFFE9DFDF), RoundedCornerShape(16.dp))
+                            .background(SnapTaskColors.DarkCard)
+                            .border(1.dp, SnapTaskColors.DarkCardBorder, RoundedCornerShape(16.dp))
                             .clickable(role = Role.Button, onClick = onKeepThis),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -285,15 +287,15 @@ private fun DetailChip(label: String, filled: Boolean) {
         modifier = Modifier
             .height(34.dp)
             .clip(shape)
-            .background(if (filled) SnapTaskColors.Burgundy else SnapTaskColors.Surface)
-            .border(1.dp, if (filled) SnapTaskColors.Burgundy else Color(0xFFE9DFDF), shape)
+            .background(if (filled) SnapTaskColors.GoldenYellow else SnapTaskColors.DarkCard)
+            .border(1.dp, if (filled) SnapTaskColors.GoldenYellowDark else SnapTaskColors.DarkCardBorder, shape)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = BadgeText,
-            color = if (filled) Color.White else SnapTaskColors.TextSecondary,
+            style = BadgeText.copy(fontWeight = if (filled) FontWeight.Bold else FontWeight.Normal),
+            color = if (filled) SnapTaskColors.TextDark else SnapTaskColors.TextSecondary,
         )
     }
 }
@@ -314,7 +316,7 @@ private fun DetailRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFFF8EDF0)),
+                .background(SnapTaskColors.GoldenSoft),
             contentAlignment = Alignment.Center,
         ) {
             Image(

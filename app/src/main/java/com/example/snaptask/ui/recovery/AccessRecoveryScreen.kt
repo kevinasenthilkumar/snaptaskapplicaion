@@ -42,10 +42,11 @@ import com.example.snaptask.ui.theme.InterFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
 import com.example.snaptask.ui.theme.SnapTaskType
 
+import androidx.compose.foundation.border
 private object RecoveryColors {
-    val BadgeBackground = Color(0xFFF8EDF0)
-    val EmblemDisc = Color(0xFFF3E1E5)
-    val IconTile = Color(0xFFF8EDF0)
+    val BadgeBackground = Color(0x26FAB818)
+    val EmblemDisc = Color(0x33FAB818)
+    val IconTile = Color(0x26FAB818)
 }
 
 private fun inter(
@@ -202,11 +203,13 @@ private fun Emblem() {
 
 @Composable
 private fun PreferenceCard() {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

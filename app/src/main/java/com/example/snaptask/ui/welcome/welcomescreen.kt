@@ -7,6 +7,7 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -130,12 +133,13 @@ private fun WelcomeAppBar() {
         Image(
             painter = painterResource(R.drawable.ic_scan_line),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
             modifier = Modifier.size(22.dp),
         )
         Text(
             text = "SnapTask",
             style = SnapTaskType.AppBarTitle,
-            color = SnapTaskColors.Burgundy,
+            color = SnapTaskColors.GoldenYellow,
         )
         Row(
             modifier = Modifier.weight(1f),
@@ -144,6 +148,7 @@ private fun WelcomeAppBar() {
             Image(
                 painter = painterResource(R.drawable.ic_sparkles_appbar),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -159,12 +164,13 @@ private fun BrandEyebrow() {
         Image(
             painter = painterResource(R.drawable.ic_sparkles_eyebrow),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
             modifier = Modifier.size(14.dp),
         )
         Text(
             text = "A LITTLE LESS DIGITAL CLUTTER",
             style = SnapTaskType.Eyebrow,
-            color = SnapTaskColors.Burgundy,
+            color = SnapTaskColors.GoldenYellow,
         )
     }
 }
@@ -229,18 +235,21 @@ private fun WelcomeEmblem() {
         Image(
             painter = painterResource(R.drawable.ic_sparkles_accent),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .offset(x = 109.dp, y = 76.dp)
                 .size(26.dp)
                 .graphicsLayer { alpha = sparkleAlpha },
         )
+        val shape = RoundedCornerShape(14.dp)
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .offset(x = 23.dp, y = 210.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(SnapTaskColors.Surface)
+                .clip(shape)
+                .background(SnapTaskColors.DarkCard)
+                .border(1.dp, SnapTaskColors.GoldenBorder, shape)
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Top,
@@ -248,12 +257,13 @@ private fun WelcomeEmblem() {
             Image(
                 painter = painterResource(R.drawable.ic_check),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                 modifier = Modifier.size(16.dp),
             )
             Text(
                 text = "Saved. Sorted. Handled.",
                 style = SnapTaskType.BadgeLabel,
-                color = SnapTaskColors.Burgundy,
+                color = SnapTaskColors.GoldenYellowLight,
             )
         }
     }

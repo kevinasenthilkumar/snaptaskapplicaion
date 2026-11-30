@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS `trash_items` (
     `original_title` VARCHAR(255) NULL,
     `file_size` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `trashed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `purge_due_at` TIMESTAMP NOT NULL,
+    `purge_due_at` TIMESTAMP NULL DEFAULT NULL,
     `is_restored` TINYINT(1) NOT NULL DEFAULT 0,
     `restored_at` TIMESTAMP NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

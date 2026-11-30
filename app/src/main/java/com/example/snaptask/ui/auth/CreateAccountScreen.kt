@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -83,9 +84,10 @@ fun CreateAccountScreen(
             Image(
                 painter = painterResource(R.drawable.ic_scan_line),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                 modifier = Modifier.size(22.dp),
             )
-            Text("SnapTask", style = SnapTaskType.AppBarTitle, color = SnapTaskColors.Burgundy)
+            Text("SnapTask", style = SnapTaskType.AppBarTitle, color = SnapTaskColors.GoldenYellow)
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -121,9 +123,10 @@ fun CreateAccountScreen(
                 Image(
                     painter = painterResource(R.drawable.ic_sparkles_eyebrow),
                     contentDescription = null,
+                    colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                     modifier = Modifier.size(14.dp),
                 )
-                Text("GET STARTED", style = SnapTaskType.Eyebrow, color = SnapTaskColors.Burgundy)
+                Text("GET STARTED", style = SnapTaskType.Eyebrow, color = SnapTaskColors.GoldenYellow)
             }
 
             Text(
@@ -188,7 +191,7 @@ fun CreateAccountScreen(
                 Text(
                     text = displayError,
                     style = SnapTaskType.Caption,
-                    color = Color(0xFFB00020),
+                    color = SnapTaskColors.Error,
                 )
             }
 
@@ -196,7 +199,7 @@ fun CreateAccountScreen(
 
             if (isLoading) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = SnapTaskColors.Burgundy)
+                    CircularProgressIndicator(color = SnapTaskColors.GoldenYellow)
                 }
             } else {
                 SnapTaskPrimaryButton(
@@ -234,7 +237,7 @@ fun CreateAccountScreen(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
                     ),
-                    color = SnapTaskColors.Burgundy,
+                    color = SnapTaskColors.GoldenYellow,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onNavigateToLogin),
                 )
             }
@@ -254,4 +257,3 @@ private fun CreateAccountScreenPreview() {
         onRegister = { _, _, _ -> },
     )
 }
-

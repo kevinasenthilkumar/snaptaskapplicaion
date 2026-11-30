@@ -152,6 +152,44 @@ class ScreenshotController
         ], 'Search results');
     }
 
+    public function searchSemantic(Request $request): void
+    {
+        $query = (string)$request->query('query', '');
+        if (trim($query) === '') {
+            Response::json(['screenshots' => []], 'Empty query');
+            return;
+        }
+
+        $results = $this->service->searchSemantic($query, $request->getUserId());
+        Response::json([
+            'total' => count($results),
+            'screenshots' => $results,
+        ], 'Semantic search results');
+    }
+
+    public function duplicates(Request $request): void
+    {
+        $groups = $this->service->getDuplicates($request->getUserId());
+        Response::json($groups, 'Duplicate screenshot analysis');
+    }
+
+    public function correctCategory(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $category = (string)$request->body('category', '');
+        if (!$category) {
+            Response::validationError(['category' => ['Category is required']]);
+            return;
+        }
+
+        try {
+            $updated = $this->service->correctCategory($id, $category, $request->getUserId());
+            Response::json(['screenshot' => $updated->toArray()], 'Category corrected successfully');
+        } catch (\InvalidArgumentException $e) {
+            Response::notFound($e->getMessage());
+        }
+    }
+
     public function stats(Request $request): void
     {
         $stats = $this->repo->getStats($request->getUserId());

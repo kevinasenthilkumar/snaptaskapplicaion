@@ -140,11 +140,13 @@ fun CleanupReviewScreen(
                         )
                     }
 
+                    val cardShape = RoundedCornerShape(20.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(SnapTaskColors.Surface)
+                            .clip(cardShape)
+                            .background(SnapTaskColors.DarkCard)
+                            .border(1.dp, SnapTaskColors.DarkCardBorder, cardShape)
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -171,11 +173,13 @@ fun CleanupReviewScreen(
                         )
                     }
                 } else {
+                    val emptyShape = RoundedCornerShape(20.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(SnapTaskColors.Surface)
+                            .clip(emptyShape)
+                            .background(SnapTaskColors.DarkCard)
+                            .border(1.dp, SnapTaskColors.DarkCardBorder, emptyShape)
                             .padding(32.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -245,7 +249,7 @@ private fun CleanupItemRow(
                 modifier = Modifier
                     .size(width = 38.dp, height = 48.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFFEDE7DE)),
+                    .background(SnapTaskColors.DarkCardElevated),
             )
         } else {
             Image(
@@ -267,8 +271,8 @@ private fun CleanupItemRow(
             modifier = Modifier
                 .size(22.dp)
                 .clip(CircleShape)
-                .background(if (checked) SnapTaskColors.Burgundy else Color.Transparent)
-                .border(1.dp, if (checked) SnapTaskColors.Burgundy else Color(0xFFC7B8BC), CircleShape),
+                .background(if (checked) SnapTaskColors.GoldenYellow else Color.Transparent)
+                .border(1.dp, if (checked) SnapTaskColors.GoldenYellowDark else SnapTaskColors.DarkCardBorder, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (checked) {

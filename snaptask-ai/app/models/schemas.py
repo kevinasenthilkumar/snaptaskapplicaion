@@ -11,15 +11,20 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     online: bool = True
     ocr_engine: str = "tesseract"
-    version: str = "1.0.0"
+    version: str = "2.0.0"
+
+class AlternativePrediction(BaseModel):
+    category: str
+    confidence: float
 
 class ClassifyRequest(BaseModel):
     ocr_text: str = Field(..., description="Raw or cleaned text from screenshot")
 
 class ClassifyResponse(BaseModel):
-    category: str = Field(..., description="dated | non_dated | unclassified")
-    sub_category: str = Field("other", description="Specific sub-category e.g. ticket, shopping")
+    category: str
     confidence: float = Field(..., ge=0.0, le=1.0)
+    alternatives: List[AlternativePrediction] = []
+    status: str = "success"
     matched_keywords: List[str] = []
     reasons: List[str] = []
 
@@ -27,8 +32,8 @@ class ExtractDatesRequest(BaseModel):
     ocr_text: str
 
 class DetectedDate(BaseModel):
-    date: str = Field(..., description="ISO 8601 YYYY-MM-DD")
-    time: Optional[str] = Field(None, description="HH:MM:SS")
+    date: str
+    time: Optional[str] = None
     raw_match: str
     confidence: float
     is_relative: bool = False
@@ -39,54 +44,107 @@ class ExtractDatesResponse(BaseModel):
     primary_time: Optional[str] = None
     confidence: float = 0.0
 
-class ExtractTaskRequest(BaseModel):
-    ocr_text: str
-    category: Optional[str] = "unclassified"
-
-class ExtractTaskResponse(BaseModel):
-    title: str
-    description: Optional[str] = None
-    amount: Optional[float] = None
-    currency: Optional[str] = "USD"
-    location: Optional[str] = None
-    suggested_reminder_date: Optional[str] = None
-    suggested_reminder_time: Optional[str] = "09:00:00"
-    confidence: float = 0.0
-
-class RecommendCleanupRequest(BaseModel):
-    screenshot_id: int
-    category: str = "dated"
-    event_date: Optional[str] = None
-    captured_at: Optional[str] = None
-    file_size: int = 0
-    perceptual_hash: Optional[str] = None
-    existing_hashes: Optional[List[str]] = None
-
-class RecommendCleanupResponse(BaseModel):
-    recommended_action: str = Field("review", description="keep | review | delete")
-    reason: str
-    risk_level: str = Field("low", description="low | medium | high")
-    confidence: float = 1.0
-    is_duplicate: bool = False
-    estimated_space_bytes: int = 0
-    estimated_space_mb: float = 0.0
-
 class FullAnalysisResponse(BaseModel):
     ocr_text: str
     ocr_confidence: float
     category: str
-    sub_category: str
     classification_confidence: float
+    confidence: float
+    alternatives: List[AlternativePrediction] = []
     extracted_title: str
     extracted_description: Optional[str] = None
     extracted_date: Optional[str] = None
     extracted_time: Optional[str] = None
     extracted_location: Optional[str] = None
     extracted_amount: Optional[float] = None
-    extracted_currency: Optional[str] = "USD"
+    extracted_currency: Optional[str] = "INR"
+    extracted_metadata: Dict[str, Any] = {}
+    summary: str
+    is_sensitive: bool = False
+    sensitive_types: List[str] = []
+    privacy_risk_level: str = "none"
+    suggested_reminder: Optional[Dict[str, Any]] = None
     file_hash: str
     perceptual_hash: str
+    vector_embedding: List[float] = []
     width: Optional[int] = None
     height: Optional[int] = None
     ai_metadata: Dict[str, Any] = {}
+
+class CandidateItem(BaseModel):
+    id: int
+    title: str = ""
+    ocr_text: str = ""
+    category: str = "Other"
+    vector: Optional[List[float]] = None
+
+class SemanticSearchRequest(BaseModel):
+    query: str
+    candidates: List[CandidateItem] = []
+    threshold: float = 0.15
+
+class DuplicateItemInput(BaseModel):
+    id: int
+    file_hash: str
+    perceptual_hash: str
+
+class DuplicateCheckRequest(BaseModel):
+    items: List[DuplicateItemInput]
+
+class UserCorrectionRequest(BaseModel):
+    screenshot_id: int
+    original_prediction: str
+    original_confidence: float
+    corrected_category: str
+    ocr_text_snippet: Optional[str] = None
+
+class GenerateQuestionsRequest(BaseModel):
+    puzzle_type: str = "general_knowledge"
+    difficulty: str = "medium"
+    count: int = 5
+    excluded_ids: List[str] = []
+
+class PuzzleQuestionDto(BaseModel):
+    id: str
+    question: str
+    options: List[str]
+    correct_answer: str
+    explanation: str
+    difficulty: str
+    type: str
+    visual_hint: Optional[str] = None
+
+class GenerateQuestionsResponse(BaseModel):
+    success: bool = True
+    puzzle_type: str
+    difficulty: str
+    count: int
+    questions: List[PuzzleQuestionDto] = []
+
+class PuzzleOptionItem(BaseModel):
+    id: str
+    label: str
+    icon: Optional[str] = None
+    symbol: Optional[str] = None
+    color: Optional[str] = None
+
+class GeneratePuzzleRequest(BaseModel):
+    excluded_puzzle_ids: List[str] = []
+    excluded_types: List[str] = []
+    preferred_type: Optional[str] = None
+    difficulty: str = "medium"
+    user_id: Optional[int] = None
+
+class GeneratePuzzleResponse(BaseModel):
+    success: bool = True
+    puzzle_id: str
+    type: str
+    title: str
+    instructions: str
+    images: List[str] = []
+    options: List[PuzzleOptionItem] = []
+    correct_answer: str
+    difficulty: str = "medium"
+    explanation: str
+    puzzle_data: Dict[str, Any] = {}
 

@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import com.example.snaptask.data.local.AppDatabase
 import com.example.snaptask.data.local.LocalScreenshotEntity
 import com.example.snaptask.data.network.*
+import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,10 +29,14 @@ class ScreenshotRepository(
     private val _screenshotsFlow = MutableStateFlow<List<LocalScreenshotEntity>>(emptyList())
     val allScreenshots: Flow<List<LocalScreenshotEntity>> = _screenshotsFlow.asStateFlow()
 
+    private val _trashedFlow = MutableStateFlow<List<LocalScreenshotEntity>>(emptyList())
+    val trashedScreenshots: Flow<List<LocalScreenshotEntity>> = _trashedFlow.asStateFlow()
+
     private var contentObserver: ContentObserver? = null
 
     suspend fun refreshFromDb() = withContext(Dispatchers.IO) {
         _screenshotsFlow.value = database.getAllActive()
+        _trashedFlow.value = database.getTrashed()
     }
 
     suspend fun queryAndSyncScreenshots(): List<LocalScreenshotEntity> = withContext(Dispatchers.IO) {
@@ -60,12 +65,15 @@ class ScreenshotRepository(
             MediaStore.Images.Media.DATA
         }
 
+        // Strict screenshot detection across device OEMs (Samsung, Xiaomi, Pixel, OnePlus, Vivo, Oppo)
         val selection = StringBuilder()
         selection.append("(")
         selection.append("$pathColumn LIKE ? OR ")
+        selection.append("$pathColumn LIKE ? OR ")
+        selection.append("${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} LIKE ? OR ")
         selection.append("${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} LIKE ? OR ")
         selection.append("${MediaStore.Images.Media.DISPLAY_NAME} LIKE ? OR ")
-        selection.append("$pathColumn LIKE ?")
+        selection.append("${MediaStore.Images.Media.DISPLAY_NAME} LIKE ?")
         selection.append(") AND ")
         selection.append("${MediaStore.Images.Media.MIME_TYPE} IN (?, ?, ?)")
 
@@ -78,9 +86,11 @@ class ScreenshotRepository(
 
         val selectionArgs = arrayOf(
             "%Screenshots%",
-            "%Screenshot%",
-            "%Screenshot%",
             "%DCIM/Screenshots%",
+            "%Screenshot%",
+            "%Screenshots%",
+            "%Screenshot%",
+            "%ScreenCapture%",
             "image/png",
             "image/jpeg",
             "image/webp"
@@ -119,48 +129,6 @@ class ScreenshotRepository(
                     }
                 }
             }
-
-            // Fallback: If zero screenshots matched the strict path filter, query all images
-            if (newEntities.isEmpty()) {
-                val fallbackSelection = StringBuilder("${MediaStore.Images.Media.MIME_TYPE} IN (?, ?, ?)")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    fallbackSelection.append(" AND ${MediaStore.Images.Media.IS_PENDING} = 0")
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    fallbackSelection.append(" AND ${MediaStore.Images.Media.IS_TRASHED} = 0")
-                }
-                val fallbackArgs = arrayOf("image/png", "image/jpeg", "image/webp")
-
-                context.contentResolver.query(collectionUri, projection, fallbackSelection.toString(), fallbackArgs, sortOrder)?.use { cursor ->
-                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
-                    val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
-                    val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
-                    val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE)
-
-                    while (cursor.moveToNext()) {
-                        val id = cursor.getLong(idCol)
-                        val name = cursor.getString(nameCol) ?: "Screenshot"
-                        val dateTaken = cursor.getLong(dateCol)
-                        val size = cursor.getLong(sizeCol)
-                        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-
-                        val existing = existingMap[id]
-                        if (existing != null) {
-                            newEntities.add(existing)
-                        } else {
-                            val entity = LocalScreenshotEntity(
-                                id = id,
-                                contentUri = uri.toString(),
-                                displayName = name,
-                                capturedAt = if (dateTaken > 0) dateTaken else System.currentTimeMillis(),
-                                size = size,
-                                ocrStatus = "PENDING",
-                            )
-                            newEntities.add(entity)
-                        }
-                    }
-                }
-            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -172,13 +140,11 @@ class ScreenshotRepository(
         newEntities
     }
 
-    suspend fun uploadScreenshotFile(entity: LocalScreenshotEntity): Long? = withContext(Dispatchers.IO) {
-        if (entity.backendId != null) return@withContext entity.backendId
-
+    suspend fun uploadAndAnalyze(entity: LocalScreenshotEntity): LocalScreenshotEntity = withContext(Dispatchers.IO) {
         try {
             val uri = Uri.parse(entity.contentUri)
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext null
-            if (bytes.isEmpty()) return@withContext null
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext entity
+            if (bytes.isEmpty()) return@withContext entity
 
             val mimeType = context.contentResolver.getType(uri) ?: "image/png"
             val requestFile = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
@@ -186,19 +152,87 @@ class ScreenshotRepository(
 
             val response = apiService.uploadScreenshot(filePart)
             if (response.isSuccessful && response.body()?.success == true) {
-                val backendId = response.body()?.data?.screenshot?.id
-                if (backendId != null) {
-                    val updated = entity.copy(backendId = backendId)
+                val dto = response.body()?.data?.screenshot
+                if (dto != null) {
+                    val updated = entity.copy(
+                        backendId = dto.id,
+                        category = dto.category,
+                        confidence = (dto.confidence ?: dto.classificationConfidence)?.toFloat() ?: entity.confidence,
+                        extractedTitle = dto.extractedTitle ?: entity.extractedTitle,
+                        extractedDescription = dto.extractedDescription ?: entity.extractedDescription,
+                        eventDate = dto.extractedDate ?: entity.eventDate,
+                        eventTime = dto.extractedTime ?: entity.eventTime,
+                        extractedLocation = dto.extractedLocation ?: entity.extractedLocation,
+                        extractedAmount = dto.extractedAmount ?: entity.extractedAmount,
+                        extractedCurrency = dto.extractedCurrency ?: entity.extractedCurrency,
+                        summary = dto.summary ?: entity.summary,
+                        isSensitive = dto.isSensitive ?: entity.isSensitive,
+                        sensitiveTypes = dto.sensitiveTypes?.joinToString(", ") ?: entity.sensitiveTypes,
+                        alternativesJson = if (!dto.alternatives.isNullOrEmpty()) Gson().toJson(dto.alternatives) else entity.alternativesJson,
+                        duplicateGroupId = dto.duplicateGroupId ?: entity.duplicateGroupId,
+                        ocrText = dto.ocrText ?: entity.ocrText,
+                        ocrStatus = "DONE"
+                    )
                     database.insertOrUpdate(updated)
+                    refreshFromDb()
+                    return@withContext updated
                 }
-                backendId
-            } else {
-                null
             }
         } catch (e: Exception) {
             e.printStackTrace()
-            null
         }
+        entity
+    }
+
+    suspend fun uploadScreenshotFile(entity: LocalScreenshotEntity): Long? = withContext(Dispatchers.IO) {
+        val updated = uploadAndAnalyze(entity)
+        updated.backendId
+    }
+
+    suspend fun searchScreenshots(query: String): List<LocalScreenshotEntity> = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return@withContext _screenshotsFlow.value
+
+        // 1. Local fast search
+        val localMatches = database.searchLocal(trimmed)
+
+        // 2. Try remote semantic search to augment ranking
+        try {
+            val response = apiService.searchSemantic(trimmed)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val remoteScreenshots = response.body()?.data?.screenshots ?: emptyList()
+                val remoteIds = remoteScreenshots.map { it.id }.toSet()
+                val matchedFromRemote = _screenshotsFlow.value.filter { it.backendId in remoteIds }
+
+                // Combine and deduplicate preserving ranking order
+                val combined = (matchedFromRemote + localMatches).distinctBy { it.id }
+                return@withContext combined
+            }
+        } catch (_: Exception) {}
+
+        localMatches
+    }
+
+    suspend fun correctScreenshotCategory(id: Long, newCategory: String): Boolean = withContext(Dispatchers.IO) {
+        database.updateCategory(id, newCategory)
+        val entity = _screenshotsFlow.value.firstOrNull { it.id == id }
+        if (entity?.backendId != null) {
+            try {
+                apiService.correctCategory(entity.backendId, CategoryCorrectionRequest(newCategory))
+            } catch (_: Exception) {}
+        }
+        refreshFromDb()
+        true
+    }
+
+    suspend fun getDuplicateGroups(): DuplicateGroupsResponseDto? = withContext(Dispatchers.IO) {
+        try {
+            val response = apiService.getDuplicates()
+            if (response.isSuccessful) {
+                return@withContext response.body()?.data
+            }
+        } catch (_: Exception) {}
+        null
     }
 
     fun registerContentObserver(onContentChanged: () -> Unit) {

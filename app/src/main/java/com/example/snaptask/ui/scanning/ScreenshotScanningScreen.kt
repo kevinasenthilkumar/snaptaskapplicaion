@@ -49,14 +49,15 @@ import com.example.snaptask.ui.theme.SnapTaskColors
 import com.example.snaptask.ui.theme.SnapTaskType
 import com.example.snaptask.viewmodel.ScanUiState
 
+import androidx.compose.foundation.border
 private object ScanningColors {
-    val TicketBackground = Color(0xFF3C1524)
-    val TicketMuted = Color(0xFFE5B6C3)
-    val Barcode = Color(0xFFF3E1E5)
-    val LampCard = Color(0xFFEDE7DE)
-    val RecipeCard = Color(0xFFE9EBD9)
-    val IconTile = Color(0xFFF8EDF0)
-    val ProgressTrack = Color(0xFFF3E1E5)
+    val TicketBackground = Color(0xFF161A23)
+    val TicketMuted = Color(0xFF9AA3B5)
+    val Barcode = Color(0xFF2B3242)
+    val LampCard = Color(0xFF1B202E)
+    val RecipeCard = Color(0xFF181C27)
+    val IconTile = Color(0x26FAB818)
+    val ProgressTrack = Color(0xFF232A3B)
 }
 
 private fun inter(
@@ -243,11 +244,13 @@ private fun RealScreenshotPreviews(screenshots: List<LocalScreenshotEntity>) {
 
 @Composable
 private fun ProgressCard(current: Int, total: Int, progress: Float, statusText: String) {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -301,11 +304,13 @@ private fun ScanningDetailsCard(
     failed: Int,
     remaining: Int,
 ) {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

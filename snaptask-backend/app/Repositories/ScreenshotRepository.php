@@ -19,17 +19,17 @@ class ScreenshotRepository
     public function create(array $data): Screenshot
     {
         $sql = 'INSERT INTO screenshots (
-            user_id, local_media_id, file_path, file_name, file_hash, perceptual_hash,
-            mime_type, file_size, width, height, category, classification_confidence,
-            ocr_text, extracted_title, extracted_description, extracted_date, extracted_time,
-            extracted_location, extracted_amount, extracted_currency, source_app, status,
-            is_kept, ai_metadata, captured_at
+            user_id, local_media_id, file_path, file_name, file_hash, perceptual_hash, duplicate_group_id,
+            mime_type, file_size, width, height, category, classification_confidence, confidence,
+            alternatives_json, ocr_text, extracted_title, extracted_description, extracted_date, extracted_time,
+            extracted_location, extracted_amount, extracted_currency, extracted_metadata_json, summary,
+            is_sensitive, sensitive_types_json, source_app, status, is_kept, ai_metadata, captured_at
         ) VALUES (
-            ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?,
-            ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?
         )';
 
         $stmt = $this->pdo->prepare($sql);
@@ -40,12 +40,15 @@ class ScreenshotRepository
             $data['file_name'],
             $data['file_hash'],
             $data['perceptual_hash'] ?? null,
+            $data['duplicate_group_id'] ?? null,
             $data['mime_type'] ?? 'image/png',
             $data['file_size'] ?? 0,
             $data['width'] ?? null,
             $data['height'] ?? null,
-            $data['category'] ?? 'unclassified',
+            $data['category'] ?? 'Other',
             $data['classification_confidence'] ?? 0.0,
+            $data['confidence'] ?? ($data['classification_confidence'] ?? 0.0),
+            isset($data['alternatives_json']) ? (is_string($data['alternatives_json']) ? $data['alternatives_json'] : json_encode($data['alternatives_json'])) : null,
             $data['ocr_text'] ?? null,
             $data['extracted_title'] ?? null,
             $data['extracted_description'] ?? null,
@@ -54,6 +57,10 @@ class ScreenshotRepository
             $data['extracted_location'] ?? null,
             $data['extracted_amount'] ?? null,
             $data['extracted_currency'] ?? null,
+            isset($data['extracted_metadata_json']) ? (is_string($data['extracted_metadata_json']) ? $data['extracted_metadata_json'] : json_encode($data['extracted_metadata_json'])) : null,
+            $data['summary'] ?? null,
+            $data['is_sensitive'] ?? 0,
+            isset($data['sensitive_types_json']) ? (is_string($data['sensitive_types_json']) ? $data['sensitive_types_json'] : json_encode($data['sensitive_types_json'])) : null,
             $data['source_app'] ?? null,
             $data['status'] ?? 'pending',
             $data['is_kept'] ?? 0,
@@ -111,12 +118,10 @@ class ScreenshotRepository
 
         $whereClause = implode(' AND ', $where);
 
-        // Count total
         $countStmt = $this->pdo->prepare("SELECT COUNT(*) FROM screenshots WHERE {$whereClause}");
         $countStmt->execute($params);
         $total = (int)$countStmt->fetchColumn();
 
-        // Query records
         $offset = ($page - 1) * $limit;
         $order = $filters['order'] ?? 'uploaded_at DESC';
 
@@ -139,7 +144,7 @@ class ScreenshotRepository
         $like = '%' . trim($query) . '%';
         $sql = 'SELECT * FROM screenshots 
                 WHERE user_id = ? AND deleted_at IS NULL 
-                  AND (extracted_title LIKE ? OR ocr_text LIKE ? OR extracted_location LIKE ?)
+                  AND (extracted_title LIKE ? OR ocr_text LIKE ? OR category LIKE ? OR extracted_location LIKE ? OR summary LIKE ?)
                 ORDER BY uploaded_at DESC LIMIT ?';
         
         $stmt = $this->pdo->prepare($sql);
@@ -147,10 +152,70 @@ class ScreenshotRepository
         $stmt->bindValue(2, $like, PDO::PARAM_STR);
         $stmt->bindValue(3, $like, PDO::PARAM_STR);
         $stmt->bindValue(4, $like, PDO::PARAM_STR);
-        $stmt->bindValue(5, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(5, $like, PDO::PARAM_STR);
+        $stmt->bindValue(6, $like, PDO::PARAM_STR);
+        $stmt->bindValue(7, $limit, PDO::PARAM_INT);
         $stmt->execute();
 
         return $stmt->fetchAll(PDO::FETCH_CLASS, Screenshot::class);
+    }
+
+    public function getActiveForSemanticSearch(int $userId): array
+    {
+        $sql = 'SELECT s.id, s.extracted_title as title, s.ocr_text, s.category, e.vector_json
+                FROM screenshots s
+                LEFT JOIN screenshot_embeddings e ON s.id = e.screenshot_id
+                WHERE s.user_id = ? AND s.deleted_at IS NULL';
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$userId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $candidates = [];
+        foreach ($rows as $r) {
+            $candidates[] = [
+                'id' => (int)$r['id'],
+                'title' => $r['title'] ?? '',
+                'ocr_text' => $r['ocr_text'] ?? '',
+                'category' => $r['category'] ?? 'Other',
+                'vector' => !empty($r['vector_json']) ? json_decode($r['vector_json'], true) : null,
+            ];
+        }
+        return $candidates;
+    }
+
+    public function saveEmbedding(int $userId, int $screenshotId, array $vector): bool
+    {
+        $stmt = $this->pdo->prepare('
+            INSERT INTO screenshot_embeddings (user_id, screenshot_id, vector_json, token_count, updated_at)
+            VALUES (?, ?, ?, ?, NOW())
+            ON DUPLICATE KEY UPDATE vector_json = VALUES(vector_json), updated_at = NOW()
+        ');
+        return $stmt->execute([
+            $userId,
+            $screenshotId,
+            json_encode($vector),
+            count($vector)
+        ]);
+    }
+
+    public function getAllActiveForDuplicates(int $userId): array
+    {
+        $stmt = $this->pdo->prepare('
+            SELECT id, file_hash, COALESCE(perceptual_hash, "") as perceptual_hash
+            FROM screenshots
+            WHERE user_id = ? AND deleted_at IS NULL
+        ');
+        $stmt->execute([$userId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function logCorrection(int $userId, int $screenshotId, string $origPred, float $origConf, string $newCat, ?string $snippet): bool
+    {
+        $stmt = $this->pdo->prepare('
+            INSERT INTO user_corrections (user_id, screenshot_id, original_prediction, original_confidence, corrected_category, ocr_text_snippet)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ');
+        return $stmt->execute([$userId, $screenshotId, $origPred, $origConf, $newCat, $snippet]);
     }
 
     public function update(int $id, int $userId, array $data): bool
@@ -159,9 +224,11 @@ class ScreenshotRepository
         $params = [];
 
         $allowed = [
-            'category', 'classification_confidence', 'ocr_text', 'extracted_title',
-            'extracted_description', 'extracted_date', 'extracted_time', 'extracted_location',
-            'extracted_amount', 'extracted_currency', 'source_app', 'status', 'is_kept',
+            'category', 'classification_confidence', 'confidence', 'alternatives_json',
+            'ocr_text', 'extracted_title', 'extracted_description', 'extracted_date', 'extracted_time',
+            'extracted_location', 'extracted_amount', 'extracted_currency', 'extracted_metadata_json',
+            'summary', 'is_sensitive', 'sensitive_types_json', 'duplicate_group_id',
+            'user_corrected_category', 'user_corrected_at', 'source_app', 'status', 'is_kept',
             'ai_metadata', 'perceptual_hash'
         ];
 
@@ -169,7 +236,7 @@ class ScreenshotRepository
             if (array_key_exists($col, $data)) {
                 $fields[] = "`{$col}` = ?";
                 $val = $data[$col];
-                if ($col === 'ai_metadata' && is_array($val)) {
+                if (in_array($col, ['ai_metadata', 'alternatives_json', 'extracted_metadata_json', 'sensitive_types_json']) && is_array($val)) {
                     $val = json_encode($val);
                 }
                 $params[] = $val;
@@ -210,9 +277,6 @@ class ScreenshotRepository
         $stmt = $this->pdo->prepare('
             SELECT 
                 COUNT(*) as total_screenshots,
-                SUM(CASE WHEN category = "dated" THEN 1 ELSE 0 END) as dated_count,
-                SUM(CASE WHEN category = "non_dated" THEN 1 ELSE 0 END) as non_dated_count,
-                SUM(CASE WHEN category = "unclassified" THEN 1 ELSE 0 END) as unclassified_count,
                 SUM(CASE WHEN is_kept = 1 THEN 1 ELSE 0 END) as kept_count,
                 COALESCE(SUM(file_size), 0) as total_bytes
             FROM screenshots 
@@ -221,15 +285,22 @@ class ScreenshotRepository
         $stmt->execute([$userId]);
         $res = $stmt->fetch(PDO::FETCH_ASSOC);
 
+        // Fetch counts by category
+        $catStmt = $this->pdo->prepare('
+            SELECT category, COUNT(*) as cnt
+            FROM screenshots
+            WHERE user_id = ? AND deleted_at IS NULL
+            GROUP BY category
+        ');
+        $catStmt->execute([$userId]);
+        $catRows = $catStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+
         return [
             'total_screenshots' => (int)($res['total_screenshots'] ?? 0),
-            'dated_count' => (int)($res['dated_count'] ?? 0),
-            'non_dated_count' => (int)($res['non_dated_count'] ?? 0),
-            'unclassified_count' => (int)($res['unclassified_count'] ?? 0),
+            'categories' => $catRows,
             'kept_count' => (int)($res['kept_count'] ?? 0),
             'total_bytes' => (int)($res['total_bytes'] ?? 0),
             'total_mb' => round((int)($res['total_bytes'] ?? 0) / 1024 / 1024, 2),
         ];
     }
 }
-

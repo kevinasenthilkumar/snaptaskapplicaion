@@ -2,6 +2,7 @@ package com.example.snaptask.ui.recentlydeleted
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,11 +115,13 @@ fun RecentlyDeletedScreen(
                         Text(text = "Deleted recently", style = SectionTitle, color = SnapTaskColors.TextPrimary)
                     }
 
+                    val cardShape = RoundedCornerShape(20.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(SnapTaskColors.Surface)
+                            .clip(cardShape)
+                            .background(SnapTaskColors.DarkCard)
+                            .border(1.dp, SnapTaskColors.DarkCardBorder, cardShape)
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -148,11 +151,13 @@ fun RecentlyDeletedScreen(
                         )
                     }
                 } else {
+                    val emptyShape = RoundedCornerShape(20.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(SnapTaskColors.Surface)
+                            .clip(emptyShape)
+                            .background(SnapTaskColors.DarkCard)
+                            .border(1.dp, SnapTaskColors.DarkCardBorder, emptyShape)
                             .padding(32.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -213,7 +218,7 @@ private fun DeletedItemRow(title: String, meta: String, contentUri: String? = nu
                 modifier = Modifier
                     .size(width = 38.dp, height = 48.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFFEDE7DE)),
+                    .background(SnapTaskColors.DarkCardElevated),
             )
         } else {
             Image(

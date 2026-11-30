@@ -2,6 +2,7 @@ package com.example.snaptask.ui.library
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -217,15 +218,16 @@ private fun PillTab(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .height(36.dp)
             .clip(shape)
-            .background(if (selected) SnapTaskColors.Burgundy else SnapTaskColors.Surface)
+            .background(if (selected) SnapTaskColors.GoldenYellow else SnapTaskColors.DarkCard)
+            .border(1.dp, if (selected) SnapTaskColors.GoldenYellowDark else SnapTaskColors.DarkCardBorder, shape)
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = FilterChipText,
-            color = if (selected) Color.White else SnapTaskColors.TextSecondary,
+            style = FilterChipText.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
+            color = if (selected) SnapTaskColors.TextDark else SnapTaskColors.TextSecondary,
         )
     }
 }
@@ -237,11 +239,13 @@ private fun LibraryRecordRow(
     meta: String,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -251,7 +255,7 @@ private fun LibraryRecordRow(
             modifier = Modifier
                 .size(width = 44.dp, height = 54.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFFF8EDF0)),
+                .background(SnapTaskColors.GoldenSoft),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -264,7 +268,7 @@ private fun LibraryRecordRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(text = category, style = CategoryText, color = SnapTaskColors.Burgundy)
+            Text(text = category, style = CategoryText, color = SnapTaskColors.GoldenYellowLight)
             Text(text = title, style = RecordTitle, color = SnapTaskColors.TextPrimary)
             Text(text = meta, style = RecordMeta, color = SnapTaskColors.TextSecondary)
         }

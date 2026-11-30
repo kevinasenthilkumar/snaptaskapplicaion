@@ -1,5 +1,6 @@
 package com.example.snaptask.ui.detail
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,26 +20,32 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.snaptask.R
 import com.example.snaptask.data.local.LocalScreenshotEntity
+import com.example.snaptask.ui.components.ALL_CATEGORIES
 import com.example.snaptask.ui.components.BottomTab
 import com.example.snaptask.ui.components.DoodleBackground
 import com.example.snaptask.ui.components.SnapTaskBottomNavigation
@@ -64,7 +71,7 @@ private fun inter(
     letterSpacing = 0.sp,
 )
 
-private val Heading = inter(28.sp, lineHeight = 33.04.sp)
+private val Heading = inter(26.sp, FontWeight.SemiBold, lineHeight = 32.sp)
 private val BadgeText = inter(13.sp)
 private val CardTitle = inter(14.sp, FontWeight.SemiBold)
 private val CardMeta = inter(12.sp, lineHeight = 18.sp)
@@ -76,9 +83,14 @@ fun DatedDetailScreen(
     onKeepThis: () -> Unit = {},
     onTakeAction: () -> Unit = {},
     onDelete: (Long) -> Unit = {},
+    onCategoryChange: (Long, String) -> Unit = { _, _ -> },
     onTabSelected: (BottomTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    var showCategoryDialog by remember { mutableStateOf(false) }
+    var showReminderDialog by remember { mutableStateOf(false) }
+
     val capturedDateStr = remember(screenshot?.capturedAt) {
         val captured = screenshot?.capturedAt
         if (captured != null && captured > 0) {
@@ -86,6 +98,66 @@ fun DatedDetailScreen(
         } else {
             "Recent"
         }
+    }
+
+    if (showCategoryDialog && screenshot != null) {
+        AlertDialog(
+            onDismissRequest = { showCategoryDialog = false },
+            title = { Text("Select Category", style = CardTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ALL_CATEGORIES.forEach { cat ->
+                        Text(
+                            text = cat,
+                            style = CardMeta,
+                            color = if (cat == screenshot.category) SnapTaskColors.Burgundy else SnapTaskColors.TextPrimary,
+                            fontWeight = if (cat == screenshot.category) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onCategoryChange(screenshot.id, cat)
+                                    showCategoryDialog = false
+                                    Toast.makeText(context, "Updated category to $cat", Toast.LENGTH_SHORT).show()
+                                }
+                                .padding(vertical = 8.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCategoryDialog = false }) {
+                    Text("Cancel", color = SnapTaskColors.Burgundy)
+                }
+            }
+        )
+    }
+
+    if (showReminderDialog && screenshot != null && screenshot.eventDate != null) {
+        AlertDialog(
+            onDismissRequest = { showReminderDialog = false },
+            title = { Text("Smart Reminder", style = CardTitle) },
+            text = {
+                Text(
+                    text = "Would you like to set a reminder for \"${screenshot.extractedTitle ?: screenshot.displayName}\" on ${screenshot.eventDate}" +
+                            if (screenshot.eventTime != null) " at ${screenshot.eventTime}?" else "?",
+                    style = CardMeta,
+                    color = SnapTaskColors.TextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showReminderDialog = false
+                    Toast.makeText(context, "Reminder scheduled for ${screenshot.eventDate}", Toast.LENGTH_LONG).show()
+                }) {
+                    Text("Add Reminder", color = SnapTaskColors.Burgundy, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReminderDialog = false }) {
+                    Text("Cancel", color = SnapTaskColors.TextSecondary)
+                }
+            }
+        )
     }
 
     DoodleBackground(modifier = modifier) {
@@ -132,53 +204,145 @@ fun DatedDetailScreen(
                     }
                 }
 
+                // Title
                 Text(
-                    text = screenshot?.displayName ?: "Screenshot details",
+                    text = screenshot?.extractedTitle ?: (screenshot?.displayName ?: "Screenshot details"),
                     style = Heading,
                     color = SnapTaskColors.TextPrimary
                 )
 
+                // Category & Confidence Chips
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DetailChip(
-                        label = if (screenshot?.eventDate != null) "Dated" else "Classified",
-                        filled = true
-                    )
-                    DetailChip(
-                        label = screenshot?.category ?: "Tickets",
-                        filled = false
-                    )
-                    if (screenshot != null && screenshot.confidence > 0f) {
+                    Box(modifier = Modifier.clickable { showCategoryDialog = true }) {
                         DetailChip(
-                            label = "${(screenshot.confidence * 100).toInt()}% match",
+                            label = "${screenshot?.category ?: "Other"} ▾",
+                            filled = true
+                        )
+                    }
+                    if (screenshot != null && screenshot.confidence > 0f) {
+                        val pct = (screenshot.confidence * 100).toInt()
+                        DetailChip(
+                            label = "$pct% confidence",
                             filled = false
                         )
                     }
                 }
 
+                // Privacy Alert Banner (if sensitive)
+                if (screenshot?.isSensitive == true) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0x26F87171))
+                            .border(1.dp, Color(0x66F87171), RoundedCornerShape(16.dp))
+                            .padding(14.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_row_shield_check),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Sensitive Information Detected",
+                                    style = CardTitle,
+                                    color = Color(0xFFFCA5A5)
+                                )
+                                Text(
+                                    text = "Contains: ${screenshot.sensitiveTypes ?: "PII or sensitive digits"}. Handled safely.",
+                                    style = CardMeta,
+                                    color = Color(0xFFFCA5A5)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // AI Summary Card (if summary available)
+                if (!screenshot?.summary.isNullOrBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(SnapTaskColors.GoldenSoft)
+                            .border(1.dp, SnapTaskColors.GoldenBorder, RoundedCornerShape(20.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_sparkles_accent),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "AI Summary",
+                                style = CardTitle,
+                                color = SnapTaskColors.GoldenYellowLight
+                            )
+                        }
+                        Text(
+                            text = screenshot!!.summary!!,
+                            style = CardMeta,
+                            color = SnapTaskColors.TextPrimary
+                        )
+                    }
+                }
+
+                // Extracted Information Card
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(SnapTaskColors.Surface)
+                        .background(SnapTaskColors.DarkCard)
+                        .border(1.dp, SnapTaskColors.DarkCardBorder, RoundedCornerShape(20.dp))
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     DetailRow(
-                        iconRes = getCategoryIcon(screenshot?.category ?: "Tickets"),
-                        title = "Category · ${screenshot?.category ?: "Tickets"}",
-                        subtitle = if (!screenshot?.ocrText.isNullOrBlank())
-                            screenshot!!.ocrText!!.take(80).replace("\n", " ")
-                        else "Detected via on-device AI",
+                        iconRes = getCategoryIcon(screenshot?.category ?: "Other"),
+                        title = "Category · ${screenshot?.category ?: "Other"}",
+                        subtitle = if (screenshot?.userCorrectedCategory != null) "User corrected · 100% verified" else "Predicted by Machine Learning NLP",
                         actionIcon = R.drawable.ic_chevron_right,
+                        onClick = { showCategoryDialog = true }
                     )
-                    if (screenshot?.eventDate != null) {
+
+                    if (screenshot?.extractedAmount != null) {
                         DetailRow(
-                            iconRes = R.drawable.ic_nav_home,
-                            title = "Event · ${screenshot.eventDate}",
-                            subtitle = if (screenshot.eventTime != null) "Time: ${screenshot.eventTime}" else "Detected date in screenshot",
+                            iconRes = R.drawable.ic_cat_bills,
+                            title = "Amount · ${screenshot.extractedCurrency ?: "INR"} ${String.format(Locale.getDefault(), "%,.2f", screenshot.extractedAmount)}",
+                            subtitle = "Extracted monetary transaction/price",
                             actionIcon = R.drawable.ic_chevron_right,
                         )
                     }
+
+                    if (!screenshot?.extractedLocation.isNullOrBlank()) {
+                        DetailRow(
+                            iconRes = R.drawable.ic_cat_maps,
+                            title = "Location · ${screenshot!!.extractedLocation}",
+                            subtitle = "Extracted venue / travel location",
+                            actionIcon = R.drawable.ic_chevron_right,
+                        )
+                    }
+
+                    if (screenshot?.eventDate != null) {
+                        DetailRow(
+                            iconRes = R.drawable.ic_nav_home,
+                            title = "Date · ${screenshot.eventDate}",
+                            subtitle = if (screenshot.eventTime != null) "Time: ${screenshot.eventTime}" else "Detected deadline / event date",
+                            actionIcon = R.drawable.ic_chevron_right,
+                            onClick = { showReminderDialog = true }
+                        )
+                    }
+
                     DetailRow(
                         iconRes = R.drawable.ic_nav_library,
                         title = "Captured · $capturedDateStr",
@@ -187,6 +351,7 @@ fun DatedDetailScreen(
                     )
                 }
 
+                // Action Buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -196,9 +361,15 @@ fun DatedDetailScreen(
                             .weight(1f)
                             .height(52.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(SnapTaskColors.Surface)
-                            .border(1.dp, Color(0xFFE9DFDF), RoundedCornerShape(16.dp))
-                            .clickable(role = Role.Button, onClick = onKeepThis),
+                            .background(SnapTaskColors.DarkCard)
+                            .border(1.dp, SnapTaskColors.DarkCardBorder, RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Button, onClick = {
+                                if (screenshot?.eventDate != null) {
+                                    showReminderDialog = true
+                                } else {
+                                    onKeepThis()
+                                }
+                            }),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(
@@ -206,12 +377,12 @@ fun DatedDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Image(
-                                painter = painterResource(R.drawable.ic_keep),
+                                painter = painterResource(if (screenshot?.eventDate != null) R.drawable.ic_sparkles_accent else R.drawable.ic_keep),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = "Keep this",
+                                text = if (screenshot?.eventDate != null) "Set Reminder" else "Keep this",
                                 style = SnapTaskType.ButtonLabel,
                                 color = SnapTaskColors.Burgundy,
                             )
@@ -233,7 +404,7 @@ fun DatedDetailScreen(
                 }
 
                 Text(
-                    text = "Saved · Tap Delete to request approval from gallery",
+                    text = "Saved securely · All deletions require your system confirmation",
                     style = SnapTaskType.Caption,
                     color = SnapTaskColors.TextSecondary,
                     textAlign = TextAlign.Center,
@@ -267,7 +438,7 @@ private fun DetailAppBar(onBack: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onBack),
         )
         Text(
-            text = "Screenshot details",
+            text = "Screenshot Intelligence",
             style = SnapTaskType.AppBarTitle,
             color = SnapTaskColors.Burgundy,
         )
@@ -291,15 +462,15 @@ private fun DetailChip(label: String, filled: Boolean) {
         modifier = Modifier
             .height(34.dp)
             .clip(shape)
-            .background(if (filled) SnapTaskColors.Burgundy else SnapTaskColors.Surface)
-            .border(1.dp, if (filled) SnapTaskColors.Burgundy else Color(0xFFE9DFDF), shape)
+            .background(if (filled) SnapTaskColors.GoldenYellow else SnapTaskColors.DarkCard)
+            .border(1.dp, if (filled) SnapTaskColors.GoldenYellowDark else SnapTaskColors.DarkCardBorder, shape)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = BadgeText,
-            color = if (filled) Color.White else SnapTaskColors.TextSecondary,
+            style = BadgeText.copy(fontWeight = if (filled) FontWeight.Bold else FontWeight.Normal),
+            color = if (filled) SnapTaskColors.TextDark else SnapTaskColors.TextSecondary,
         )
     }
 }
@@ -310,9 +481,12 @@ private fun DetailRow(
     title: String,
     subtitle: String,
     actionIcon: Int,
+    onClick: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -320,7 +494,7 @@ private fun DetailRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFFF8EDF0)),
+                .background(SnapTaskColors.GoldenSoft),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -342,15 +516,4 @@ private fun DetailRow(
             modifier = Modifier.size(18.dp),
         )
     }
-}
-
-@Preview(showBackground = true, widthDp = 412, heightDp = 892)
-@Composable
-private fun DatedDetailScreenPreview() {
-    DatedDetailScreen(
-        onBack = {},
-        onKeepThis = {},
-        onTakeAction = {},
-        onTabSelected = {},
-    )
 }

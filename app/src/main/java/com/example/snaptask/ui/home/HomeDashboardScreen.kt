@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -55,9 +58,9 @@ import java.util.Date
 import java.util.Locale
 
 private object HomeColors {
-    val ActionCardBg = Color(0xFF721D38)
-    val ActionCardSubtitle = Color(0xFFE5B6C3)
-    val CategoryBurgundy = Color(0xFF721D38)
+    val ActionCardBg = SnapTaskColors.DarkCard
+    val ActionCardSubtitle = SnapTaskColors.TextSecondary
+    val CategoryBurgundy = SnapTaskColors.GoldenYellow
 }
 
 private fun inter(
@@ -85,10 +88,13 @@ private val RecordMeta = inter(12.sp, lineHeight = 16.5.sp)
 fun HomeDashboardScreen(
     totalCount: Int = 0,
     screenshots: List<LocalScreenshotEntity> = emptyList(),
+    streakCount: Int = 0,
     onStartScan: () -> Unit,
     onOpenCategory: (String) -> Unit,
     onDeleteCategory: (String) -> Unit,
     onSelectScreenshot: (Long) -> Unit,
+    onStartGame: () -> Unit = {},
+    onOpenStreakCalendar: () -> Unit = {},
     onTabSelected: (BottomTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -104,7 +110,10 @@ fun HomeDashboardScreen(
         else screenshots.filter {
             it.displayName.contains(searchQuery, ignoreCase = true) ||
             it.category.contains(searchQuery, ignoreCase = true) ||
-            (it.ocrText?.contains(searchQuery, ignoreCase = true) == true)
+            (it.ocrText?.contains(searchQuery, ignoreCase = true) == true) ||
+            (it.summary?.contains(searchQuery, ignoreCase = true) == true) ||
+            (it.extractedTitle?.contains(searchQuery, ignoreCase = true) == true) ||
+            (it.extractedLocation?.contains(searchQuery, ignoreCase = true) == true)
         }
         filtered.groupBy { it.category }
             .toList()
@@ -144,6 +153,13 @@ fun HomeDashboardScreen(
                         color = SnapTaskColors.TextPrimary,
                     )
                 }
+
+                // ── COMBINED GAME CHALLENGE (Immediately below header and ABOVE categories) ──
+                CombinedGameChallengeCard(
+                    streakCount = streakCount,
+                    onStartGame = onStartGame,
+                    onOpenStreak = onOpenStreakCalendar,
+                )
 
                 if (screenshots.isEmpty()) {
                     // Empty state: "No screenshots yet" with button "Scan my screenshots"
@@ -228,12 +244,13 @@ private fun HomeAppBar() {
         Image(
             painter = painterResource(R.drawable.ic_scan_line),
             contentDescription = null,
+            colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
             modifier = Modifier.size(22.dp),
         )
         Text(
             text = "SnapTask",
             style = SnapTaskType.AppBarTitle,
-            color = SnapTaskColors.Burgundy,
+            color = SnapTaskColors.GoldenYellow,
         )
     }
 }
@@ -245,35 +262,36 @@ private fun EmptyStateCard(onScan: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(HomeColors.ActionCardBg)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
             text = "No screenshots yet",
             style = ActionTitle,
-            color = Color.White,
+            color = SnapTaskColors.TextPrimary,
         )
         Text(
             text = "Your library is waiting to be organized. Scan your screenshots to classify them into clean categories.",
             style = ActionBody,
-            color = HomeColors.ActionCardSubtitle,
+            color = SnapTaskColors.TextSecondary,
         )
-        val btnShape = RoundedCornerShape(16.dp)
+        val btnShape = RoundedCornerShape(18.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(50.dp)
                 .clip(btnShape)
-                .background(Color.White)
+                .background(SnapTaskColors.GoldenGradient)
                 .clickable(role = Role.Button, onClick = onScan),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "Scan My Screenshots",
-                style = ActionTitle.copy(fontSize = 15.sp),
-                color = HomeColors.ActionCardBg,
+                style = ActionTitle.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                color = SnapTaskColors.TextDark,
             )
         }
     }
@@ -285,12 +303,13 @@ private fun ScanAgainBar(
     totalSizeFormatted: String,
     onScanAgain: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(18.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(SnapTaskColors.Surface)
-            .border(1.dp, Color(0xFFF0EAE8), RoundedCornerShape(16.dp))
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -310,8 +329,8 @@ private fun ScanAgainBar(
 
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(SnapTaskColors.Burgundy)
+                .clip(RoundedCornerShape(14.dp))
+                .background(SnapTaskColors.GoldenGradient)
                 .clickable(role = Role.Button, onClick = onScanAgain)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -320,12 +339,13 @@ private fun ScanAgainBar(
             Image(
                 painter = painterResource(R.drawable.ic_scan_line),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(SnapTaskColors.TextDark),
                 modifier = Modifier.size(16.dp),
             )
             Text(
                 text = "Scan again",
-                style = inter(13.sp, FontWeight.SemiBold),
-                color = Color.White,
+                style = inter(13.sp, FontWeight.Bold),
+                color = SnapTaskColors.TextDark,
             )
         }
     }
@@ -340,16 +360,16 @@ private fun CategoryCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(SnapTaskColors.Surface)
-            .border(1.dp, Color(0xFFF0EAE8), shape)
+            .background(SnapTaskColors.WhiteCard)
+            .border(1.dp, Color(0xFFE5E7EB), shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -363,28 +383,29 @@ private fun CategoryCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFF8EDF0)),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFFFF3D6)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
                         painter = painterResource(getCategoryIcon(category)),
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp),
+                        colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellowDark),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = category,
-                        style = RecordTitle.copy(fontSize = 16.sp),
-                        color = SnapTaskColors.TextPrimary,
+                        style = RecordTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                        color = SnapTaskColors.TextDark,
                     )
                     Text(
                         text = "$count screenshot${if (count > 1) "s" else ""} · $sizeFormatted",
                         style = RecordMeta,
-                        color = SnapTaskColors.TextSecondary,
+                        color = SnapTaskColors.TextDarkSecondary,
                     )
                 }
             }
@@ -393,13 +414,15 @@ private fun CategoryCard(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFF3F4F6))
                     .clickable(role = Role.Button, onClick = onDelete),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
                     painter = painterResource(R.drawable.ic_trash),
                     contentDescription = "Delete $category",
+                    colorFilter = ColorFilter.tint(Color(0xFF6B7280)),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -418,8 +441,110 @@ private fun CategoryCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(width = 58.dp, height = 68.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFEDE7DE)),
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFE5E7EB)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CombinedGameChallengeCard(
+    streakCount: Int,
+    onStartGame: () -> Unit,
+    onOpenStreak: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(SnapTaskColors.GoldenCardGradient)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Eyebrow and Streak Pill Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Cleanup Challenge",
+                style = ActionMeta,
+                color = SnapTaskColors.TextDark,
+                fontWeight = FontWeight.Bold,
+            )
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF10131A))
+                    .border(1.dp, Color(0xFF262C3A), RoundedCornerShape(20.dp))
+                    .clickable(onClick = onOpenStreak)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_flame_streak),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = if (streakCount > 0) "🔥 Current streak: $streakCount days" else "🔥 Start streak",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = SnapTaskColors.GoldenYellowLight,
+                )
+            }
+        }
+
+        // Title
+        Text(
+            text = "🔥 5 screenshots. Your decisions.",
+            style = ActionTitle.copy(fontSize = 20.sp, lineHeight = 26.sp),
+            color = SnapTaskColors.TextDark,
+            fontWeight = FontWeight.Bold,
+        )
+
+        // Description
+        Text(
+            text = "Play a fun picture puzzle and then challenge yourself to clean up five screenshots from your gallery.",
+            style = ActionBody,
+            color = SnapTaskColors.TextDarkSecondary,
+        )
+
+        // START GAME Button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF101217))
+                    .clickable(onClick = onStartGame)
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_game_controller),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "START GAME",
+                        style = SnapTaskType.ButtonLabel.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                        color = SnapTaskColors.GoldenYellow,
                     )
                 }
             }

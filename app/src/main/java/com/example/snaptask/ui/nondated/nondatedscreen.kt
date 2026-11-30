@@ -40,10 +40,11 @@ import com.example.snaptask.ui.theme.InterFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
 import com.example.snaptask.ui.theme.SnapTaskType
 
+import androidx.compose.foundation.border
 // Colors used only on this screen
 private object NonDatedColors {
-    val PhotoCard = Color(0xFFEDE7DE)
-    val Tint = Color(0xFFF8EDF0)
+    val PhotoCard = Color(0xFF1B202E)
+    val Tint = Color(0x20FAB818)
 }
 
 private fun inter(
@@ -172,11 +173,13 @@ private fun NonDatedAppBar(onBack: () -> Unit) {
 
 @Composable
 private fun ScreenshotRecord() {
+    val shape = RoundedCornerShape(18.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -255,11 +258,13 @@ private fun LampThumbnail() {
 
 @Composable
 private fun RetentionTimeline() {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -320,11 +325,13 @@ private fun TimelineEvent(date: String, title: String, body: String) {
 
 @Composable
 private fun InformationNote() {
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(NonDatedColors.Tint)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.GoldenBorder, shape)
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top,
@@ -337,7 +344,7 @@ private fun InformationNote() {
         Text(
             text = "Full control: no screenshots are ever deleted automatically without your explicit action.",
             style = NoteText,
-            color = SnapTaskColors.Burgundy,
+            color = SnapTaskColors.GoldenYellowLight,
             modifier = Modifier.weight(1f),
         )
     }

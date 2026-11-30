@@ -29,8 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -61,11 +61,11 @@ fun ProfileSetupScreen(
     var displayName by remember { mutableStateOf("") }
 
     val avatarColors = listOf(
-        Color(0xFF721D38),
-        Color(0xFFD4855A),
-        Color(0xFF4A7B6F),
-        Color(0xFF4A5E8A),
-        Color(0xFF7A4A8A),
+        SnapTaskColors.GoldenYellow,
+        Color(0xFFFF941A),
+        Color(0xFF34D399),
+        Color(0xFF38BDF8),
+        Color(0xFFA78BFA),
     )
     var selectedColor by remember { mutableStateOf(avatarColors[0]) }
 
@@ -88,9 +88,10 @@ fun ProfileSetupScreen(
             Image(
                 painter = painterResource(R.drawable.ic_scan_line),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                 modifier = Modifier.size(22.dp),
             )
-            Text("SnapTask", style = SnapTaskType.AppBarTitle, color = SnapTaskColors.Burgundy)
+            Text("SnapTask", style = SnapTaskType.AppBarTitle, color = SnapTaskColors.GoldenYellow)
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -126,9 +127,10 @@ fun ProfileSetupScreen(
                 Image(
                     painter = painterResource(R.drawable.ic_sparkles_eyebrow),
                     contentDescription = null,
+                    colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                     modifier = Modifier.size(14.dp),
                 )
-                Text("ONE LAST THING", style = SnapTaskType.Eyebrow, color = SnapTaskColors.Burgundy)
+                Text("ONE LAST THING", style = SnapTaskType.Eyebrow, color = SnapTaskColors.GoldenYellow)
             }
 
             Text(
@@ -163,7 +165,7 @@ fun ProfileSetupScreen(
                         fontFamily = InterFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 32.sp,
-                        color = Color.White,
+                        color = if (selectedColor == SnapTaskColors.GoldenYellow) SnapTaskColors.TextDark else Color.White,
                     ),
                 )
             }
@@ -212,4 +214,3 @@ fun ProfileSetupScreen(
 private fun ProfileSetupScreenPreview() {
     ProfileSetupScreen(onBack = {}, onProfileSaved = {}, onSkip = {})
 }
-

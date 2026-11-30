@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -86,9 +87,10 @@ fun LoginScreen(
             Image(
                 painter = painterResource(R.drawable.ic_scan_line),
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                 modifier = Modifier.size(22.dp),
             )
-            Text("SnapTask", style = SnapTaskType.AppBarTitle, color = SnapTaskColors.Burgundy)
+            Text("SnapTask", style = SnapTaskType.AppBarTitle, color = SnapTaskColors.GoldenYellow)
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -125,15 +127,13 @@ fun LoginScreen(
                 Image(
                     painter = painterResource(R.drawable.ic_sparkles_eyebrow),
                     contentDescription = null,
+                    colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
                     modifier = Modifier.size(14.dp),
                 )
-                Text(
-                    "WELCOME BACK",
-                    style = SnapTaskType.Eyebrow,
-                    color = SnapTaskColors.Burgundy,
-                )
+                Text("WELCOME BACK", style = SnapTaskType.Eyebrow, color = SnapTaskColors.GoldenYellow)
             }
 
+            // Headline
             Text(
                 text = "Sign in to\nSnapTask.",
                 style = TextStyle(
@@ -147,7 +147,7 @@ fun LoginScreen(
             )
 
             Text(
-                text = "Your screenshots and tasks are waiting for you.",
+                text = "Pick up right where you left off.",
                 style = SnapTaskType.Body,
                 color = SnapTaskColors.TextSecondary,
             )
@@ -183,7 +183,7 @@ fun LoginScreen(
                 Text(
                     text = errorMessage,
                     style = SnapTaskType.Caption,
-                    color = Color(0xFFB00020),
+                    color = SnapTaskColors.Error,
                 )
             }
 
@@ -191,7 +191,7 @@ fun LoginScreen(
 
             if (isLoading) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = SnapTaskColors.Burgundy)
+                    CircularProgressIndicator(color = SnapTaskColors.GoldenYellow)
                 }
             } else {
                 SnapTaskPrimaryButton(
@@ -223,7 +223,7 @@ fun LoginScreen(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
                     ),
-                    color = SnapTaskColors.Burgundy,
+                    color = SnapTaskColors.GoldenYellow,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onNavigateToCreateAccount),
                 )
             }
@@ -242,7 +242,7 @@ internal fun AuthTextField(
     isPassword: Boolean = false,
     onImeAction: () -> Unit = {},
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -262,12 +262,15 @@ internal fun AuthTextField(
             onDone = { onImeAction() },
         ),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = SnapTaskColors.Burgundy,
-            unfocusedBorderColor = Color(0xFFE9DFDF),
-            focusedLabelColor = SnapTaskColors.Burgundy,
-            cursorColor = SnapTaskColors.Burgundy,
-            focusedContainerColor = SnapTaskColors.Surface,
-            unfocusedContainerColor = SnapTaskColors.Surface,
+            focusedBorderColor = SnapTaskColors.GoldenYellow,
+            unfocusedBorderColor = SnapTaskColors.DarkCardBorder,
+            focusedLabelColor = SnapTaskColors.GoldenYellow,
+            unfocusedLabelColor = SnapTaskColors.TextSecondary,
+            cursorColor = SnapTaskColors.GoldenYellow,
+            focusedContainerColor = SnapTaskColors.DarkCard,
+            unfocusedContainerColor = SnapTaskColors.DarkCard,
+            focusedTextColor = SnapTaskColors.TextPrimary,
+            unfocusedTextColor = SnapTaskColors.TextPrimary,
         ),
         textStyle = TextStyle(
             fontFamily = InterFamily,
@@ -288,4 +291,3 @@ private fun LoginScreenPreview() {
         onLogin = { _, _ -> },
     )
 }
-

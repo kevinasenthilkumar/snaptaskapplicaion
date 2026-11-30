@@ -2,6 +2,7 @@ package com.example.snaptask.ui.reminders
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,11 +111,13 @@ fun RemindersScreen(
                     meta = "Saved 10 Oct · deletes 17 Oct",
                 )
 
+                val bannerShape = RoundedCornerShape(14.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFF8EDF0))
+                        .clip(bannerShape)
+                        .background(SnapTaskColors.GoldenSoft)
+                        .border(1.dp, SnapTaskColors.GoldenBorder, bannerShape)
                         .padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -123,7 +126,7 @@ fun RemindersScreen(
                     Text(
                         text = "Both are eligible tomorrow, 17 Oct. Keep anything you still need.",
                         style = inter(12.sp, lineHeight = 18.sp),
-                        color = SnapTaskColors.Burgundy,
+                        color = SnapTaskColors.GoldenYellowLight,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -187,25 +190,28 @@ private fun PillFilter(label: String, selected: Boolean) {
         modifier = Modifier
             .height(34.dp)
             .clip(shape)
-            .background(if (selected) SnapTaskColors.Burgundy else SnapTaskColors.Surface)
+            .background(if (selected) SnapTaskColors.GoldenYellow else SnapTaskColors.DarkCard)
+            .border(1.dp, if (selected) SnapTaskColors.GoldenYellowDark else SnapTaskColors.DarkCardBorder, shape)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = FilterText,
-            color = if (selected) Color.White else SnapTaskColors.TextSecondary,
+            style = FilterText.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
+            color = if (selected) SnapTaskColors.TextDark else SnapTaskColors.TextSecondary,
         )
     }
 }
 
 @Composable
 private fun ReminderRecord(category: String, title: String, meta: String) {
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +227,7 @@ private fun ReminderRecord(category: String, title: String, meta: String) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(text = category, style = inter(10.sp, FontWeight.SemiBold), color = SnapTaskColors.Burgundy)
+            Text(text = category, style = inter(10.sp, FontWeight.SemiBold), color = SnapTaskColors.GoldenYellowLight)
             Text(text = title, style = CardTitle, color = SnapTaskColors.TextPrimary)
             Text(text = meta, style = CardSubtitle, color = SnapTaskColors.TextSecondary)
         }

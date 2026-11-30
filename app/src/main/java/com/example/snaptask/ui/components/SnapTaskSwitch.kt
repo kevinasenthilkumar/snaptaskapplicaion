@@ -3,6 +3,7 @@ package com.example.snaptask.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -26,7 +27,7 @@ fun SnapTaskSwitch(
     modifier: Modifier = Modifier,
 ) {
     val trackColor by animateColorAsState(
-        if (checked) SnapTaskColors.Burgundy else Color(0xFFE2D6DC),
+        if (checked) SnapTaskColors.GoldenYellow else SnapTaskColors.DarkCardBorder,
         label = "switchTrack",
     )
     val thumbOffset by animateDpAsState(
@@ -39,6 +40,7 @@ fun SnapTaskSwitch(
             .size(width = 46.dp, height = 28.dp)
             .clip(CircleShape)
             .background(trackColor)
+            .border(1.dp, if (checked) SnapTaskColors.GoldenYellowDark else SnapTaskColors.DarkCardBorder, CircleShape)
             .clickable(role = Role.Switch, onClick = { onCheckedChange(!checked) }),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -47,7 +49,7 @@ fun SnapTaskSwitch(
                 .offset(x = thumbOffset)
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(Color.White),
+                .background(if (checked) SnapTaskColors.TextDark else SnapTaskColors.TextSecondary),
         )
     }
 }

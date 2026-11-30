@@ -17,6 +17,8 @@ MONTH_MAP = {
     'dec': 12, 'december': 12,
 }
 
+MONTH_REGEX = r'(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
+
 class DateExtractionService:
     @staticmethod
     def extract_dates(text: str) -> Dict[str, Any]:
@@ -24,8 +26,8 @@ class DateExtractionService:
         dates: List[Dict[str, Any]] = []
         now = datetime.now()
 
-        # 1. Match DD Mon YYYY or Mon DD YYYY (e.g., "16 Oct 2026", "October 16, 2026", "15 Oct")
-        pattern_named = r'\b(\d{1,2})\s+([a-zA-Z]{3,9})(?:,?\s+(\d{4}))?\b|\b([a-zA-Z]{3,9})\s+(\d{1,2})(?:,?\s+(\d{4}))?\b'
+        # 1. Match DD Mon YYYY or Mon DD YYYY
+        pattern_named = rf'\b(\d{{1,2}})\s+({MONTH_REGEX})(?:,?\s+(\d{{4}}))?\b|\b({MONTH_REGEX})\s+(\d{{1,2}})(?:,?\s+(\d{{4}}))?\b'
         for match in re.finditer(pattern_named, text, re.IGNORECASE):
             raw = match.group(0)
             if match.group(1) and match.group(2):
@@ -37,7 +39,7 @@ class DateExtractionService:
                 day = int(match.group(5))
                 year = int(match.group(6)) if match.group(6) else (now.year if now.month <= MONTH_MAP.get(m_str, 1) else now.year + 1)
 
-            month = MONTH_MAP.get(m_str)
+            month = MONTH_MAP.get(m_str[:3])
             if month and 1 <= day <= 31:
                 try:
                     dt = datetime(year, month, day)
@@ -116,4 +118,3 @@ class DateExtractionService:
             "primary_time": primary_time,
             "confidence": dates[0]["confidence"] if dates else 0.0,
         }
-

@@ -1,4 +1,4 @@
-﻿-- ==============================================================================
+-- ==============================================================================
 -- SnapTask Complete Database Schema
 -- Target: MySQL 8.0+ / MariaDB 10.4+ / XAMPP / Laragon
 -- Database: snaptask_db
@@ -164,12 +164,17 @@ CREATE TABLE IF NOT EXISTS `screenshots` (
     `file_name` VARCHAR(255) NOT NULL,
     `file_hash` VARCHAR(64) NOT NULL,
     `perceptual_hash` VARCHAR(64) NULL,
+    `duplicate_group_id` VARCHAR(64) NULL,
     `mime_type` VARCHAR(100) NOT NULL DEFAULT 'image/png',
     `file_size` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `width` INT UNSIGNED NULL,
     `height` INT UNSIGNED NULL,
-    `category` ENUM('dated', 'non_dated', 'unclassified') NOT NULL DEFAULT 'unclassified',
+    `category` VARCHAR(64) NOT NULL DEFAULT 'Other',
+    `user_corrected_category` VARCHAR(64) NULL,
+    `user_corrected_at` DATETIME NULL,
     `classification_confidence` DECIMAL(4, 3) NOT NULL DEFAULT 0.000,
+    `confidence` DECIMAL(5, 4) NOT NULL DEFAULT 0.0000,
+    `alternatives_json` JSON NULL,
     `ocr_text` MEDIUMTEXT NULL,
     `extracted_title` VARCHAR(255) NULL,
     `extracted_description` TEXT NULL,
@@ -178,6 +183,10 @@ CREATE TABLE IF NOT EXISTS `screenshots` (
     `extracted_location` VARCHAR(255) NULL,
     `extracted_amount` DECIMAL(12, 2) NULL,
     `extracted_currency` VARCHAR(10) NULL,
+    `extracted_metadata_json` JSON NULL,
+    `summary` TEXT NULL,
+    `is_sensitive` TINYINT(1) NOT NULL DEFAULT 0,
+    `sensitive_types_json` JSON NULL,
     `source_app` VARCHAR(100) NULL,
     `status` ENUM('pending', 'processing', 'classified', 'failed') NOT NULL DEFAULT 'pending',
     `is_kept` TINYINT(1) NOT NULL DEFAULT 0,
@@ -202,6 +211,45 @@ CREATE TABLE IF NOT EXISTS `screenshots` (
     CONSTRAINT `fk_screenshots_media_file`
         FOREIGN KEY (`media_file_id`) REFERENCES `media_files` (`id`)
         ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `screenshot_embeddings` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` BIGINT UNSIGNED NOT NULL,
+    `screenshot_id` BIGINT UNSIGNED NOT NULL,
+    `vector_json` MEDIUMTEXT NOT NULL,
+    `token_count` INT UNSIGNED NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_screenshot_embeddings_screenshot` (`screenshot_id`),
+    INDEX `idx_screenshot_embeddings_user` (`user_id`),
+    CONSTRAINT `fk_screenshot_embeddings_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+        ON DELETE CASCADE,
+    CONSTRAINT `fk_screenshot_embeddings_screenshot`
+        FOREIGN KEY (`screenshot_id`) REFERENCES `screenshots` (`id`)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `user_corrections` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` BIGINT UNSIGNED NOT NULL,
+    `screenshot_id` BIGINT UNSIGNED NOT NULL,
+    `original_prediction` VARCHAR(64) NOT NULL,
+    `original_confidence` DECIMAL(5, 4) NOT NULL,
+    `corrected_category` VARCHAR(64) NOT NULL,
+    `ocr_text_snippet` TEXT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    INDEX `idx_user_corrections_user` (`user_id`),
+    INDEX `idx_user_corrections_screenshot` (`screenshot_id`),
+    CONSTRAINT `fk_user_corrections_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+        ON DELETE CASCADE,
+    CONSTRAINT `fk_user_corrections_screenshot`
+        FOREIGN KEY (`screenshot_id`) REFERENCES `screenshots` (`id`)
+        ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -494,6 +542,25 @@ CREATE TABLE IF NOT EXISTS `activity_logs` (
     PRIMARY KEY (`id`),
     INDEX `idx_activity_logs_user_action` (`user_id`, `action`),
     CONSTRAINT `fk_activity_logs_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS `user_puzzle_history` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` BIGINT UNSIGNED NOT NULL,
+    `session_id` BIGINT UNSIGNED NULL,
+    `puzzle_id` VARCHAR(128) NOT NULL,
+    `puzzle_type` VARCHAR(64) NOT NULL,
+    `difficulty` VARCHAR(32) NOT NULL DEFAULT 'medium',
+    `is_completed` TINYINT(1) NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `completed_at` TIMESTAMP NULL,
+    PRIMARY KEY (`id`),
+    INDEX `idx_user_puzzle_history_user` (`user_id`, `created_at`),
+    INDEX `idx_user_puzzle_history_puzzle` (`user_id`, `puzzle_id`),
+    CONSTRAINT `fk_user_puzzle_history_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

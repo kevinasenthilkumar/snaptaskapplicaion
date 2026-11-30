@@ -49,6 +49,20 @@ interface ApiService {
     @GET("screenshots/stats")
     suspend fun getScreenshotStats(): Response<ApiResponse<ScreenshotStatsDto>>
 
+    @GET("screenshots/search/semantic")
+    suspend fun searchSemantic(
+        @Query("query") query: String,
+    ): Response<ApiResponse<SemanticSearchResponseDto>>
+
+    @GET("screenshots/duplicates")
+    suspend fun getDuplicates(): Response<ApiResponse<DuplicateGroupsResponseDto>>
+
+    @POST("screenshots/{id}/correction")
+    suspend fun correctCategory(
+        @Path("id") id: Long,
+        @Body request: CategoryCorrectionRequest,
+    ): Response<ApiResponse<ScreenshotDto>>
+
     @Multipart
     @POST("screenshots/upload")
     suspend fun uploadScreenshot(
@@ -192,5 +206,38 @@ interface ApiService {
 
     @DELETE("settings/cleanup-rules/{id}")
     suspend fun deleteCleanupRule(@Path("id") id: Long): Response<ApiResponse<Unit>>
+
+    // ── Gamification ──────────────────────────────────────────────────
+    @POST("game/session/start")
+    suspend fun startGameSession(@Body request: StartSessionRequest): Response<ApiResponse<GameSessionDto>>
+
+    @POST("game/cleanup/decision")
+    suspend fun recordCleanupDecision(@Body request: CleanupDecisionRequest): Response<ApiResponse<CleanupDecisionResponseDto>>
+
+    @POST("game/cleanup/complete")
+    suspend fun completeCleanupSession(@Body request: CompleteCleanupRequest): Response<ApiResponse<CompleteSessionResponseDto>>
+
+    @POST("game/puzzle/complete")
+    suspend fun completePuzzleSession(@Body request: CompletePuzzleRequest): Response<ApiResponse<CompleteSessionResponseDto>>
+
+    @GET("game/streak")
+    suspend fun getGameStreak(): Response<ApiResponse<GameStreakDto>>
+
+    @GET("game/questions")
+    suspend fun getPuzzleQuestions(
+        @Query("puzzle_type") puzzleType: String,
+        @Query("difficulty") difficulty: String = "medium",
+        @Query("count") count: Int = 5,
+    ): Response<ApiResponse<QuestionsResponseDto>>
+
+    @POST("api/v1/game/puzzle/generate")
+    suspend fun generatePuzzle(
+        @Body request: GeneratePuzzleRequest
+    ): Response<ApiResponse<GeneratedPuzzleDto>>
+
+    @POST("api/v1/game/puzzle/complete-stage")
+    suspend fun completePuzzleStage(
+        @Body request: CompletePuzzleStageRequest
+    ): Response<ApiResponse<Map<String, Any>>>
 }
 

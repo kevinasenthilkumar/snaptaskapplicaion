@@ -119,5 +119,52 @@ class AiServiceClient
             'file_size' => $fileSize,
         ]);
     }
+
+    public function semanticSearch(string $query, array $candidates, float $threshold = 0.05): ?array
+    {
+        return $this->post('api/v1/ai/search/semantic', [
+            'query' => $query,
+            'candidates' => $candidates,
+            'threshold' => $threshold,
+        ]);
+    }
+
+    public function detectDuplicates(array $items): ?array
+    {
+        return $this->post('api/v1/ai/duplicates', [
+            'items' => $items,
+        ]);
+    }
+
+    public function logCorrection(int $screenshotId, string $origPred, float $origConf, string $newCat, ?string $snippet = null): ?array
+    {
+        return $this->post('api/v1/ai/correction', [
+            'screenshot_id' => $screenshotId,
+            'original_prediction' => $origPred,
+            'original_confidence' => $origConf,
+            'corrected_category' => $newCat,
+            'ocr_text_snippet' => $snippet,
+        ]);
+    }
+
+    public function generateGameQuestions(string $puzzleType = 'general_knowledge', string $difficulty = 'medium', int $count = 5, array $excludedIds = []): ?array
+    {
+        return $this->post('api/v1/ai/game/generate-questions', [
+            'puzzle_type' => $puzzleType,
+            'difficulty' => $difficulty,
+            'count' => $count,
+            'excluded_ids' => $excludedIds,
+        ]);
+    }
+
+    public function generatePuzzle(array $excludedPuzzleIds = [], array $excludedTypes = [], ?string $difficulty = 'medium', ?int $userId = null): ?array
+    {
+        return $this->post('api/v1/ai/game/generate-puzzle', [
+            'excluded_puzzle_ids' => $excludedPuzzleIds,
+            'excluded_types' => $excludedTypes,
+            'difficulty' => $difficulty ?? 'medium',
+            'user_id' => $userId,
+        ]);
+    }
 }
 

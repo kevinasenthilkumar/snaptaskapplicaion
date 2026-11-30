@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.snaptask.data.ai.LocalClassifier
 import com.example.snaptask.data.ai.LocalOcrProcessor
 import com.example.snaptask.data.local.LocalScreenshotEntity
+import com.example.snaptask.data.network.DuplicateGroupsResponseDto
 import com.example.snaptask.data.repository.ScreenshotRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,8 +42,17 @@ class ScreenshotViewModel(
     val allScreenshots: StateFlow<List<LocalScreenshotEntity>> = repository.allScreenshots
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val trashedScreenshots: StateFlow<List<LocalScreenshotEntity>> = repository.trashedScreenshots
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val totalCount: StateFlow<Int> = allScreenshots.map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    private val _searchResults = MutableStateFlow<List<LocalScreenshotEntity>>(emptyList())
+    val searchResults: StateFlow<List<LocalScreenshotEntity>> = _searchResults.asStateFlow()
+
+    private val _duplicateGroups = MutableStateFlow<DuplicateGroupsResponseDto?>(null)
+    val duplicateGroups: StateFlow<DuplicateGroupsResponseDto?> = _duplicateGroups.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -95,7 +105,7 @@ class ScreenshotViewModel(
                         failedCount = failed,
                         remainingCount = remaining,
                         progress = (index + 1).toFloat() / total.toFloat(),
-                        statusText = "Processing & uploading ${index + 1} of $total...",
+                        statusText = "Processing & analyzing ${index + 1} of $total...",
                         recentScreenshots = foundList.take(index + 1),
                     )
 
@@ -114,9 +124,9 @@ class ScreenshotViewModel(
                         repository.database.insertOrUpdate(currentEntity)
                     }
 
-                    // Upload to backend
-                    val uploadResult = repository.uploadScreenshotFile(currentEntity)
-                    if (uploadResult != null) {
+                    // Unified upload & backend AI analysis
+                    val analyzed = repository.uploadAndAnalyze(currentEntity)
+                    if (analyzed.backendId != null) {
                         uploaded++
                     } else {
                         failed++
@@ -139,7 +149,7 @@ class ScreenshotViewModel(
                     failedCount = failed,
                     remainingCount = 0,
                     progress = 1f,
-                    statusText = "Completed: $uploaded uploaded, $failed failed",
+                    statusText = "Completed: $uploaded analyzed and synced",
                 )
             } catch (e: Exception) {
                 _uiState.value = ScanUiState(
@@ -148,6 +158,34 @@ class ScreenshotViewModel(
                     errorMessage = e.message,
                 )
             }
+        }
+    }
+
+    fun search(query: String) {
+        viewModelScope.launch {
+            if (query.isBlank()) {
+                _searchResults.value = emptyList()
+            } else {
+                _searchResults.value = repository.searchScreenshots(query)
+            }
+        }
+    }
+
+    fun correctCategory(id: Long, newCategory: String) {
+        viewModelScope.launch {
+            repository.correctScreenshotCategory(id, newCategory)
+        }
+    }
+
+    fun loadDuplicates() {
+        viewModelScope.launch {
+            _duplicateGroups.value = repository.getDuplicateGroups()
+        }
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            repository.refreshFromDb()
         }
     }
 

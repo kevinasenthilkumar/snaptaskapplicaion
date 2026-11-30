@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -34,7 +35,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.snaptask.R
-import com.example.snaptask.ui.components.SnapTaskPrimaryButton
 import com.example.snaptask.ui.components.SnapTaskSecondaryButton
 import com.example.snaptask.ui.theme.InterFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
@@ -78,12 +78,11 @@ fun MyProfileScreen(
                 Image(
                     painter = painterResource(R.drawable.ic_chevron_right),
                     contentDescription = "Back",
-                    modifier = Modifier
-                        .size(20.dp)
-                        .then(Modifier), // mirrored via scale if needed
+                    colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Text("My Profile", style = SnapTaskType.AppBarTitle, color = SnapTaskColors.TextPrimary)
+            Text("My Profile", style = SnapTaskType.AppBarTitle, color = SnapTaskColors.GoldenYellow)
             Spacer(Modifier.size(28.dp))
         }
 
@@ -100,7 +99,8 @@ fun MyProfileScreen(
                 modifier = Modifier
                     .size(80.dp)
                     .clip(CircleShape)
-                    .background(SnapTaskColors.Burgundy)
+                    .background(SnapTaskColors.GoldenYellow)
+                    .border(2.dp, SnapTaskColors.GoldenYellowDark, CircleShape)
                     .align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center,
             ) {
@@ -108,19 +108,20 @@ fun MyProfileScreen(
                     text = userName.take(1).uppercase().ifEmpty { "?" },
                     style = TextStyle(
                         fontFamily = InterFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 32.sp,
-                        color = Color.White,
+                        color = SnapTaskColors.TextDark,
                     ),
                 )
             }
 
+            val cardShape = RoundedCornerShape(20.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SnapTaskColors.Surface)
-                    .border(1.dp, Color(0xFFE9DFDF), RoundedCornerShape(16.dp))
+                    .clip(cardShape)
+                    .background(SnapTaskColors.DarkCard)
+                    .border(1.dp, SnapTaskColors.DarkCardBorder, cardShape)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -129,7 +130,7 @@ fun MyProfileScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(Color(0xFFF0E8E8)),
+                        .background(SnapTaskColors.DarkCardBorder),
                 )
                 ProfileRow(label = "Email", value = userEmail.ifEmpty { "—" })
             }
@@ -188,4 +189,3 @@ private fun MyProfileScreenPreview() {
         userEmail = "kevin@snaptask.app",
     )
 }
-

@@ -31,6 +31,33 @@ data class UploadScreenshotResponse(
     @SerializedName("screenshot") val screenshot: ScreenshotDto?,
 )
 
+data class AlternativePredictionDto(
+    @SerializedName("category") val category: String,
+    @SerializedName("confidence") val confidence: Double,
+)
+
+data class CategoryCorrectionRequest(
+    @SerializedName("category") val category: String,
+)
+
+data class SemanticSearchResponseDto(
+    @SerializedName("total") val total: Int,
+    @SerializedName("screenshots") val screenshots: List<ScreenshotDto>,
+)
+
+data class DuplicateGroupDto(
+    @SerializedName("canonical_id") val canonicalId: Long?,
+    @SerializedName("file_hash") val fileHash: String?,
+    @SerializedName("duplicate_ids") val duplicateIds: List<Long>?,
+    @SerializedName("ids") val ids: List<Long>?,
+    @SerializedName("screenshots") val screenshots: List<ScreenshotDto>?,
+)
+
+data class DuplicateGroupsResponseDto(
+    @SerializedName("exact_duplicate_groups") val exactDuplicateGroups: List<DuplicateGroupDto>?,
+    @SerializedName("near_duplicate_groups") val nearDuplicateGroups: List<DuplicateGroupDto>?,
+)
+
 data class ScreenshotDto(
     @SerializedName("id") val id: Long,
     @SerializedName("user_id") val userId: Long,
@@ -40,12 +67,21 @@ data class ScreenshotDto(
     @SerializedName("file_size") val fileSize: Long?,
     @SerializedName("category") val category: String,
     @SerializedName("classification_confidence") val classificationConfidence: Double?,
+    @SerializedName("confidence") val confidence: Double?,
+    @SerializedName("alternatives") val alternatives: List<AlternativePredictionDto>?,
     @SerializedName("ocr_text") val ocrText: String?,
     @SerializedName("extracted_title") val extractedTitle: String?,
     @SerializedName("extracted_description") val extractedDescription: String?,
     @SerializedName("extracted_date") val extractedDate: String?,
     @SerializedName("extracted_time") val extractedTime: String?,
     @SerializedName("extracted_location") val extractedLocation: String?,
+    @SerializedName("extracted_amount") val extractedAmount: Double?,
+    @SerializedName("extracted_currency") val extractedCurrency: String?,
+    @SerializedName("summary") val summary: String?,
+    @SerializedName("is_sensitive") val isSensitive: Boolean?,
+    @SerializedName("sensitive_types") val sensitiveTypes: List<String>?,
+    @SerializedName("duplicate_group_id") val duplicateGroupId: String?,
+    @SerializedName("user_corrected_category") val userCorrectedCategory: String?,
     @SerializedName("source_app") val sourceApp: String?,
     @SerializedName("status") val status: String,
     @SerializedName("captured_at") val capturedAt: String?,

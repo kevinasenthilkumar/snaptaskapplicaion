@@ -2,6 +2,7 @@ package com.example.snaptask.ui.cleanup
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ fun DeleteConfirmationScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF26141B).copy(alpha = 0.46f))
+            .background(SnapTaskColors.Scrim)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -77,12 +78,14 @@ fun DeleteConfirmationScreen(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        val dialogShape = RoundedCornerShape(28.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFFFFF8F6))
+                .clip(dialogShape)
+                .background(SnapTaskColors.DarkCard)
+                .border(1.dp, SnapTaskColors.DarkCardBorder, dialogShape)
                 .padding(26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -106,17 +109,19 @@ fun DeleteConfirmationScreen(
             )
 
             if (sizeFormatted.isNotBlank()) {
+                val bannerShape = RoundedCornerShape(14.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFF8EDF0))
+                        .clip(bannerShape)
+                        .background(SnapTaskColors.GoldenSoft)
+                        .border(1.dp, SnapTaskColors.GoldenBorder, bannerShape)
                         .padding(12.dp),
                 ) {
                     Text(
                         text = "$sizeFormatted selected · Trash with Android system confirmation",
                         style = inter(12.sp, lineHeight = 18.sp),
-                        color = SnapTaskColors.Burgundy,
+                        color = SnapTaskColors.GoldenYellowLight,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )

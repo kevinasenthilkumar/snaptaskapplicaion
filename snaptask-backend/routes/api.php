@@ -6,6 +6,7 @@ use App\Controllers\AuthController;
 use App\Controllers\CleanupController;
 use App\Controllers\DashboardController;
 use App\Controllers\DatedItemController;
+use App\Controllers\GameController;
 use App\Controllers\NonDatedItemController;
 use App\Controllers\NotificationController;
 use App\Controllers\ReminderController;
@@ -80,12 +81,15 @@ $router->group('/api/v1', ['cors', 'ratelimit'], function (Router $api) {
         $auth->post('/screenshots/upload', [ScreenshotController::class, 'upload']);
         $auth->get('/screenshots', [ScreenshotController::class, 'index']);
         $auth->get('/screenshots/search', [ScreenshotController::class, 'search']);
+        $auth->get('/screenshots/search/semantic', [ScreenshotController::class, 'searchSemantic']);
+        $auth->get('/screenshots/duplicates', [ScreenshotController::class, 'duplicates']);
         $auth->get('/screenshots/stats', [ScreenshotController::class, 'stats']);
         $auth->post('/screenshots/bulk-analyze', [ScreenshotController::class, 'bulkAnalyze']);
         $auth->get('/screenshots/{id}', [ScreenshotController::class, 'show']);
         $auth->put('/screenshots/{id}', [ScreenshotController::class, 'update']);
         $auth->delete('/screenshots/{id}', [ScreenshotController::class, 'delete']);
         $auth->post('/screenshots/{id}/analyze', [ScreenshotController::class, 'analyze']);
+        $auth->post('/screenshots/{id}/correction', [ScreenshotController::class, 'correctCategory']);
 
         // Dated Items
         $auth->get('/dated-items', [DatedItemController::class, 'index']);
@@ -149,6 +153,19 @@ $router->group('/api/v1', ['cors', 'ratelimit'], function (Router $api) {
         $auth->post('/ai/extract-dates', [AiProxyController::class, 'extractDates']);
         $auth->post('/ai/extract-task', [AiProxyController::class, 'extractTask']);
         $auth->post('/ai/recommend-cleanup', [AiProxyController::class, 'recommendCleanup']);
+
+        // Gamification / Game Zone
+        $auth->post('/game/session/start', [GameController::class, 'startSession']);
+        $auth->post('/game/cleanup/decision', [GameController::class, 'recordDecision']);
+        $auth->post('/game/cleanup/complete', [GameController::class, 'completeCleanup']);
+        $auth->post('/game/puzzle/complete', [GameController::class, 'completePuzzle']);
+        $auth->get('/game/puzzle/generate', [GameController::class, 'generatePuzzle']);
+        $auth->post('/game/puzzle/generate', [GameController::class, 'generatePuzzle']);
+        $auth->post('/game/puzzle/complete-stage', [GameController::class, 'completePuzzleStage']);
+        $auth->get('/game/streak', [GameController::class, 'getStreak']);
+        $auth->get('/game/history', [GameController::class, 'getHistory']);
+        $auth->get('/game/questions', [GameController::class, 'getQuestions']);
+        $auth->post('/game/questions', [GameController::class, 'getQuestions']);
     });
 });
 

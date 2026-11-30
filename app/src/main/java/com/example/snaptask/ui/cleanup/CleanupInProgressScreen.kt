@@ -2,6 +2,7 @@ package com.example.snaptask.ui.cleanup
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +86,7 @@ fun CleanupInProgressScreen(
                         modifier = Modifier
                             .size(100.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFF3E1E5)),
+                            .background(Color(0x33FAB818)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
@@ -142,11 +143,13 @@ private fun HeaderBar(title: String, onBack: () -> Unit) {
 
 @Composable
 private fun ProgressCard() {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SnapTaskColors.Surface)
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -155,22 +158,22 @@ private fun ProgressCard() {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
-            Text(text = "4 of 6", style = inter(32.sp), color = SnapTaskColors.Burgundy)
-            Text(text = "67%", style = inter(14.sp, FontWeight.SemiBold), color = SnapTaskColors.Burgundy)
+            Text(text = "4 of 6", style = inter(32.sp), color = SnapTaskColors.GoldenYellow)
+            Text(text = "67%", style = inter(14.sp, FontWeight.SemiBold), color = SnapTaskColors.GoldenYellow)
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFFF3E1E5)),
+                .background(SnapTaskColors.DarkCardBorder),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(0.67f)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(SnapTaskColors.Burgundy),
+                    .background(SnapTaskColors.GoldenYellow),
             )
         }
         Text(text = "Moving Canvas trainers...", style = inter(12.sp), color = SnapTaskColors.TextSecondary)
