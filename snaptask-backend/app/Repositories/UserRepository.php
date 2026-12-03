@@ -11,9 +11,9 @@ class UserRepository
 {
     private PDO $pdo;
 
-    public function __construct()
+    public function __construct(?PDO $pdo = null)
     {
-        $this->pdo = Database::getConnection();
+        $this->pdo = $pdo ?? Database::getConnection();
     }
 
     public function findById(int $id): ?User
@@ -35,7 +35,7 @@ class UserRepository
     public function create(array $data): User
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO users (email, password_hash, name, avatar_url, status) VALUES (?, ?, ?, ?, ?)'
+            'INSERT INTO users (email, password_hash, name, avatar_url, status, email_verified_at) VALUES (?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             strtolower(trim($data['email'])),
@@ -43,9 +43,27 @@ class UserRepository
             $data['name'],
             $data['avatar_url'] ?? null,
             $data['status'] ?? 'active',
+            $data['email_verified_at'] ?? null,
         ]);
         $id = (int)$this->pdo->lastInsertId();
         return $this->findById($id);
+    }
+
+    public function updateUnverifiedRegistration(int $id, string $name, string $passwordHash): User
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET name = ?, password_hash = ?, updated_at = NOW() WHERE id = ? AND email_verified_at IS NULL'
+        );
+        $stmt->execute([$name, $passwordHash, $id]);
+        return $this->findById($id);
+    }
+
+    public function markEmailVerified(int $id): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW() WHERE id = ?'
+        );
+        return $stmt->execute([$id]);
     }
 
     public function updateProfile(int $id, array $data): bool

@@ -44,8 +44,13 @@ $router->group('/api/v1', ['cors', 'ratelimit'], function (Router $api) {
     // 1. Authentication (Guest Endpoints)
     // --------------------------------------------------------------------------
     $api->post('/auth/register', [AuthController::class, 'register']);
+    $api->post('/auth/verify-email', [AuthController::class, 'verifyEmail']);
+    $api->post('/auth/resend-verification-otp', [AuthController::class, 'resendVerificationOtp']);
     $api->post('/auth/login', [AuthController::class, 'login']);
     $api->post('/auth/refresh', [AuthController::class, 'refresh']);
+    $api->post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+    $api->post('/auth/forgot-password/verify-otp', [AuthController::class, 'verifyForgotPasswordOtp']);
+    $api->post('/auth/forgot-password/reset', [AuthController::class, 'resetPassword']);
 
     // --------------------------------------------------------------------------
     // Protected Routes (Require JWT Auth)

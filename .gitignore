@@ -14,6 +14,11 @@ snaptask-ai/venv/
 
 # Backend temporary storage
 snaptask-backend/storage/framework/ratelimit/
+snaptask-backend/.env
+snaptask-backend/vendor/
+snaptask-backend/composer.phar
+snaptaskBackend/snaptask-backend/.env
+snaptaskBackend/snaptask-backend/vendor/
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -39,3 +44,8 @@ snaptask-ai/venv/
 
 # Backend temporary storage
 snaptask-backend/storage/framework/ratelimit/
+snaptask-backend/.env
+snaptask-backend/vendor/
+snaptask-backend/composer.phar
+snaptaskBackend/snaptask-backend/.env
+snaptaskBackend/snaptask-backend/vendor/

@@ -59,8 +59,11 @@ fun LoginScreen(
     onBack: () -> Unit,
     onLoginSuccess: () -> Unit,
     onNavigateToCreateAccount: () -> Unit,
+    onForgotPassword: () -> Unit = {},
+    onVerifyPendingEmail: (() -> Unit)? = null,
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    successMessage: String? = null,
     onLogin: (email: String, password: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -178,6 +181,44 @@ fun LoginScreen(
                 },
             )
 
+            // Forgot Password option below password field
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Text(
+                    text = "Forgot Password?",
+                    style = TextStyle(
+                        fontFamily = InterFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                    ),
+                    color = SnapTaskColors.GoldenYellow,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = onForgotPassword)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
+
+            if (successMessage != null) {
+                val successShape = RoundedCornerShape(14.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(successShape)
+                        .background(SnapTaskColors.SuccessSoft)
+                        .border(1.dp, SnapTaskColors.Success, successShape)
+                        .padding(12.dp),
+                ) {
+                    Text(
+                        text = successMessage,
+                        style = SnapTaskType.Caption,
+                        color = SnapTaskColors.Success,
+                    )
+                }
+            }
+
             // Error message
             if (errorMessage != null) {
                 Text(
@@ -185,6 +226,21 @@ fun LoginScreen(
                     style = SnapTaskType.Caption,
                     color = SnapTaskColors.Error,
                 )
+                if (onVerifyPendingEmail != null) {
+                    Text(
+                        text = "Verify email with OTP →",
+                        style = TextStyle(
+                            fontFamily = InterFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                        ),
+                        color = SnapTaskColors.GoldenYellow,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClick = onVerifyPendingEmail)
+                            .padding(vertical = 4.dp),
+                    )
+                }
             }
 
             Spacer(Modifier.height(4.dp))
@@ -232,7 +288,7 @@ fun LoginScreen(
 }
 
 @Composable
-internal fun AuthTextField(
+fun AuthTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

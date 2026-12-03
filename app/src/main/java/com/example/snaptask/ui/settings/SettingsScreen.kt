@@ -75,6 +75,7 @@ fun SettingsScreen(
     onOpenHowItWorks: () -> Unit = {},
     onTabSelected: (BottomTab) -> Unit,
     onOpenProfile: () -> Unit = {},
+    onOpenChangePassword: () -> Unit = {},
     onLogout: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -173,6 +174,12 @@ fun SettingsScreen(
                         title = "My Profile",
                         subtitle = "View and edit profile details",
                         onClick = onOpenProfile,
+                    )
+                    NavRow(
+                        icon = R.drawable.ic_lock,
+                        title = "Change Password",
+                        subtitle = "Update your SnapTask account password",
+                        onClick = onOpenChangePassword,
                     )
                     NavRow(
                         icon = R.drawable.ic_arrow_left,
