@@ -24,6 +24,7 @@ if (file_exists($envFile)) {
 }
 
 use App\Core\Database;
+use App\Exceptions\MailDeliveryException;
 use App\Helpers\EmailValidationHelper;
 use App\Repositories\OtpRepository;
 use App\Repositories\SettingsRepository;
@@ -212,17 +213,39 @@ try {
     }
     assertTrueCustom($expiredBlocked, 'Expired OTP is rejected after 5-minute window');
 
-    // 13. Real MailService throws honest configuration error when SMTP credentials are empty
+    // 13. Real MailService throws honest SMTP_NOT_CONFIGURED when SMTP credentials are empty
     $realMailer = new MailService();
     $smtpCheckThrew = false;
     try {
         $realMailer->sendPasswordResetConfirmationEmail($testEmail, 'Test User');
-    } catch (\RuntimeException $e) {
-        $smtpCheckThrew = str_contains($e->getMessage(), 'not configured');
+    } catch (MailDeliveryException $e) {
+        $smtpCheckThrew = $e->getErrorCode() === 'SMTP_NOT_CONFIGURED' && str_contains($e->getMessage(), 'not configured');
     }
-    assertTrueCustom($smtpCheckThrew, 'Real PHPMailer MailService refuses fake success when SMTP credentials are blank');
+    assertTrueCustom($smtpCheckThrew, 'Real PHPMailer MailService throws SMTP_NOT_CONFIGURED when credentials are blank');
 
-    echo "\nALL 15 BACKEND OTP & PASSWORD SECURITY CHECKS PASSED!\n";
+    // 14. Real MailService distinguishes network/firewall error when unreachable host/port configured in memory
+    putenv('SMTP_HOST=127.0.0.1');
+    putenv('SMTP_PORT=59999');
+    putenv('SMTP_ENCRYPTION=none');
+    putenv('SMTP_USERNAME=test@example.com');
+    putenv('SMTP_PASSWORD=dummy-test-only');
+    putenv('MAIL_FROM_ADDRESS=test@example.com');
+    $_ENV['SMTP_HOST'] = '127.0.0.1';
+    $_ENV['SMTP_PORT'] = '59999';
+    $_ENV['SMTP_ENCRYPTION'] = 'none';
+    $_ENV['SMTP_USERNAME'] = 'test@example.com';
+    $_ENV['SMTP_PASSWORD'] = 'dummy-test-only';
+    $_ENV['MAIL_FROM_ADDRESS'] = 'test@example.com';
+
+    $networkThrew = false;
+    try {
+        $realMailer->sendPasswordChangedNotificationEmail($testEmail, 'Test User');
+    } catch (MailDeliveryException $e) {
+        $networkThrew = $e->getErrorCode() === 'SMTP_NETWORK_ERROR';
+    }
+    assertTrueCustom($networkThrew, 'Real MailService distinguishes SMTP_NETWORK_ERROR on closed/blocked port');
+
+    echo "\nALL 16 BACKEND OTP & PASSWORD SECURITY CHECKS PASSED!\n";
 } finally {
     // Cleanup synthetic test user & cascade rows
     $pdo->prepare('DELETE FROM users WHERE email = ?')->execute([$testEmail]);

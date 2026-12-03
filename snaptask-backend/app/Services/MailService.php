@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Config\App;
 use App\Config\Mail;
 use App\Core\Logger;
+use App\Exceptions\MailDeliveryException;
 use PHPMailer\PHPMailer\Exception as PHPMailerException;
 use PHPMailer\PHPMailer\PHPMailer;
 
@@ -156,24 +157,60 @@ class MailService implements MailServiceInterface
 
     private function send(string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody): void
     {
-        if (!Mail::isConfigured()) {
-            Logger::error('SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).');
-            throw new \RuntimeException('Email service is not configured on the server. Please configure SMTP credentials in .env.');
+        $missingKeys = Mail::missingConfigKeys();
+        if (!empty($missingKeys)) {
+            Logger::error('SMTP configuration is incomplete in .env.', [
+                'missing_keys' => $missingKeys,
+                'host' => Mail::host(),
+                'port' => Mail::port(),
+            ]);
+            throw new MailDeliveryException(
+                'Email service is not configured on the server. Missing in .env: ' . implode(', ', $missingKeys) . '.',
+                'SMTP_NOT_CONFIGURED'
+            );
         }
+
+        $host = Mail::host();
+        $port = Mail::port();
+        $encryption = Mail::encryption();
+        $timeout = Mail::timeout();
+
+        // Distinguish TCP/firewall reachability failures before PHPMailer handshake
+        $connectTarget = ($encryption === 'ssl' || $encryption === 'smtps')
+            ? "ssl://{$host}:{$port}"
+            : "tcp://{$host}:{$port}";
+        $errno = 0;
+        $errstr = '';
+        $probeTimeout = min($timeout, 6);
+        $socket = @stream_socket_client($connectTarget, $errno, $errstr, $probeTimeout);
+        if ($socket === false) {
+            Logger::error('SMTP network/firewall connection failed.', [
+                'host' => $host,
+                'port' => $port,
+                'encryption' => $encryption,
+                'errno' => $errno,
+                'error' => $errstr !== '' ? $errstr : 'Connection timed out or refused',
+            ]);
+            throw new MailDeliveryException(
+                "Unable to connect to SMTP server {$host}:{$port} (" . ($errstr !== '' ? $errstr : 'connection timed out') . "). Outbound port {$port} may be blocked by a firewall.",
+                'SMTP_NETWORK_ERROR'
+            );
+        }
+        fclose($socket);
 
         $mail = new PHPMailer(true);
         try {
+            $mail->SMTPDebug = 0;
             $mail->isSMTP();
-            $mail->Host = Mail::host();
-            $mail->Port = Mail::port();
-            $mail->Timeout = Mail::timeout();
+            $mail->Host = $host;
+            $mail->Port = $port;
+            $mail->Timeout = $timeout;
             $mail->SMTPAuth = Mail::authEnabled();
             if ($mail->SMTPAuth) {
                 $mail->Username = Mail::username();
                 $mail->Password = Mail::password();
             }
 
-            $encryption = Mail::encryption();
             if ($encryption === 'ssl' || $encryption === 'smtps') {
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
             } elseif ($encryption === 'tls' || $encryption === 'starttls') {
@@ -193,13 +230,38 @@ class MailService implements MailServiceInterface
             $mail->AltBody = $textBody;
 
             $mail->send();
-        } catch (PHPMailerException $e) {
-            Logger::error('PHPMailer SMTP error: ' . $e->getMessage(), [
+            Logger::info('Email sent successfully via PHPMailer SMTP.', [
                 'to' => $toEmail,
-                'host' => Mail::host(),
-                'port' => Mail::port(),
+                'subject' => $subject,
+                'host' => $host,
+                'port' => $port,
             ]);
-            throw new \RuntimeException('Failed to send email via SMTP: ' . $e->getMessage());
+        } catch (PHPMailerException $e) {
+            $rawMsg = $e->getMessage();
+            $lower = strtolower($rawMsg);
+            $errorCode = 'MAIL_DELIVERY_FAILED';
+            $publicMsg = 'Failed to deliver email via SMTP.';
+
+            if (str_contains($lower, 'authenticate') || str_contains($lower, '535') || str_contains($lower, 'username and password')) {
+                $errorCode = 'SMTP_AUTH_ERROR';
+                $publicMsg = "SMTP authentication failed on {$host}:{$port}. Verify SMTP_USERNAME and App Password in .env.";
+            } elseif (str_contains($lower, 'tls') || str_contains($lower, 'ssl') || str_contains($lower, 'certificate') || str_contains($lower, 'crypto')) {
+                $errorCode = 'SMTP_TLS_ERROR';
+                $publicMsg = "SMTP TLS/SSL handshake failed on {$host}:{$port}. Check SMTP_ENCRYPTION and CA certificates.";
+            } elseif (str_contains($lower, 'connect') || str_contains($lower, 'timed out') || str_contains($lower, 'failed to connect')) {
+                $errorCode = 'SMTP_NETWORK_ERROR';
+                $publicMsg = "SMTP connection failed to {$host}:{$port}. Outbound SMTP port may be blocked by a firewall.";
+            }
+
+            Logger::error('PHPMailer SMTP failure.', [
+                'error_code' => $errorCode,
+                'to' => $toEmail,
+                'subject' => $subject,
+                'host' => $host,
+                'port' => $port,
+                'reason' => $rawMsg,
+            ]);
+            throw new MailDeliveryException($publicMsg, $errorCode, $e);
         }
     }
 }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Config\App;
 use App\Config\Mail;
 use App\Core\Database;
 use App\Core\Jwt;
@@ -107,6 +108,7 @@ class AuthService
             'requires_verification' => true,
             'email' => $user->email,
             'expires_in_seconds' => $ttl,
+            'dev_otp' => (!Mail::isConfigured() || App::debug()) ? $otp : null,
             'user' => $user->toArray(),
         ];
     }
@@ -171,16 +173,11 @@ class AuthService
             $this->settingsRepo->getSettings($user->id);
             $this->settingsRepo->getAutomation($user->id);
 
-            return $this->userRepo->findById($user->id);
-        });
+            $updatedUser = $this->userRepo->findById($user->id);
+            $this->mailService->sendEmailVerifiedNotification($updatedUser->email, $updatedUser->name);
 
-        try {
-            $this->mailService->sendEmailVerifiedNotification($verifiedUser->email, $verifiedUser->name);
-        } catch (\Throwable $e) {
-            Logger::warning('Email verification confirmed, but confirmation email failed: ' . $e->getMessage(), [
-                'email' => $verifiedUser->email,
-            ]);
-        }
+            return $updatedUser;
+        });
 
         $tokens = $this->generateTokens($verifiedUser, $deviceName, $ip, $userAgent);
 
@@ -420,15 +417,8 @@ class AuthService
             $this->userRepo->markEmailVerified($user->id);
             $this->otpRepo->markUsed((int)$otpRecord->id);
             $this->userRepo->deleteAllSessions($user->id);
-        });
-
-        try {
             $this->mailService->sendPasswordResetConfirmationEmail($user->email, $user->name);
-        } catch (\Throwable $e) {
-            Logger::warning('Password reset succeeded, but confirmation email failed: ' . $e->getMessage(), [
-                'email' => $user->email,
-            ]);
-        }
+        });
 
         return true;
     }
@@ -496,19 +486,13 @@ class AuthService
         }
 
         $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
-        $updated = $this->userRepo->updatePassword($userId, $newHash);
-
-        if ($updated) {
-            try {
+        return Database::transaction(function () use ($user, $userId, $newHash): bool {
+            $updated = $this->userRepo->updatePassword($userId, $newHash);
+            if ($updated) {
                 $this->mailService->sendPasswordChangedNotificationEmail($user->email, $user->name);
-            } catch (\Throwable $e) {
-                Logger::warning('Password changed in DB, but security notification email failed: ' . $e->getMessage(), [
-                    'email' => $user->email,
-                ]);
             }
-        }
-
-        return $updated;
+            return $updated;
+        });
     }
 
     private function generateSixDigitOtp(): string

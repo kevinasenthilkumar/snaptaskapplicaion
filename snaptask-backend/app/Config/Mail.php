@@ -5,79 +5,107 @@ namespace App\Config;
 
 class Mail
 {
+    private static function env(string $key, string $default = ''): string
+    {
+        if (isset($_ENV[$key]) && $_ENV[$key] !== '') {
+            return (string)$_ENV[$key];
+        }
+        $val = getenv($key);
+        if ($val !== false && $val !== '') {
+            return (string)$val;
+        }
+        return $default;
+    }
+
     public static function host(): string
     {
-        return trim((string)(getenv('SMTP_HOST') ?: 'smtp.gmail.com'));
+        return trim(self::env('SMTP_HOST', 'smtp.gmail.com'));
     }
 
     public static function port(): int
     {
-        return (int)(getenv('SMTP_PORT') ?: 587);
+        return (int)self::env('SMTP_PORT', '587');
     }
 
     public static function encryption(): string
     {
-        return strtolower(trim((string)(getenv('SMTP_ENCRYPTION') ?: 'tls')));
+        return strtolower(trim(self::env('SMTP_ENCRYPTION', 'tls')));
     }
 
     public static function authEnabled(): bool
     {
-        $val = getenv('SMTP_AUTH');
-        if ($val === false || $val === '') {
-            return true;
-        }
-        return in_array(strtolower(trim((string)$val)), ['1', 'true', 'yes', 'on'], true);
+        $val = self::env('SMTP_AUTH', 'true');
+        return in_array(strtolower(trim($val)), ['1', 'true', 'yes', 'on'], true);
     }
 
     public static function username(): string
     {
-        return trim((string)(getenv('SMTP_USERNAME') ?: ''));
+        return trim(self::env('SMTP_USERNAME', ''));
     }
 
     public static function password(): string
     {
-        return (string)(getenv('SMTP_PASSWORD') ?: '');
+        $password = self::env('SMTP_PASSWORD', '');
+        if ($password !== '' && str_contains(strtolower(self::host()), 'gmail.com')) {
+            // Google displays 16-char App Passwords in 4-character space-separated groups
+            $password = preg_replace('/\s+/', '', $password) ?? $password;
+        }
+        return $password;
     }
 
     public static function fromAddress(): string
     {
-        $from = trim((string)(getenv('MAIL_FROM_ADDRESS') ?: ''));
+        $from = trim(self::env('MAIL_FROM_ADDRESS', ''));
         return $from !== '' ? $from : self::username();
     }
 
     public static function fromName(): string
     {
-        return trim((string)(getenv('MAIL_FROM_NAME') ?: 'SnapTask Security'));
+        return trim(self::env('MAIL_FROM_NAME', 'SnapTask Security'));
     }
 
     public static function timeout(): int
     {
-        return max(5, (int)(getenv('SMTP_TIMEOUT') ?: 15));
+        return max(5, (int)self::env('SMTP_TIMEOUT', '15'));
     }
 
     public static function otpExpirySeconds(): int
     {
-        return max(60, (int)(getenv('OTP_EXPIRY_SECONDS') ?: 300));
+        return max(60, (int)self::env('OTP_EXPIRY_SECONDS', '300'));
     }
 
     public static function otpMaxAttempts(): int
     {
-        return max(1, (int)(getenv('OTP_MAX_ATTEMPTS') ?: 5));
+        return max(1, (int)self::env('OTP_MAX_ATTEMPTS', '5'));
     }
 
     public static function resetTokenExpirySeconds(): int
     {
-        return max(60, (int)(getenv('RESET_TOKEN_EXPIRY_SECONDS') ?: 600));
+        return max(60, (int)self::env('RESET_TOKEN_EXPIRY_SECONDS', '600'));
+    }
+
+    public static function missingConfigKeys(): array
+    {
+        $missing = [];
+        if (self::host() === '') {
+            $missing[] = 'SMTP_HOST';
+        }
+        if (self::authEnabled()) {
+            if (self::username() === '') {
+                $missing[] = 'SMTP_USERNAME';
+            }
+            if (self::password() === '') {
+                $missing[] = 'SMTP_PASSWORD';
+            }
+        }
+        if (self::fromAddress() === '') {
+            $missing[] = 'MAIL_FROM_ADDRESS';
+        }
+        return $missing;
     }
 
     public static function isConfigured(): bool
     {
-        if (self::host() === '' || self::fromAddress() === '') {
-            return false;
-        }
-        if (self::authEnabled() && (self::username() === '' || self::password() === '')) {
-            return false;
-        }
-        return true;
+        return empty(self::missingConfigKeys());
     }
 }

@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Exceptions\MailDeliveryException;
 use App\Services\AuthService;
 use App\Validators\AuthValidator;
 
@@ -40,6 +41,8 @@ class AuthController
             } else {
                 Response::error($e->getMessage(), 422, ['email' => [$e->getMessage()]], 'INVALID_EMAIL');
             }
+        } catch (MailDeliveryException $e) {
+            Response::error($e->getMessage(), 503, [], $e->getErrorCode());
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 503, [], 'MAIL_DELIVERY_FAILED');
         } catch (\Throwable $e) {
@@ -71,6 +74,8 @@ class AuthController
             Response::notFound($e->getMessage());
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 422, [], 'INVALID_OTP');
+        } catch (MailDeliveryException $e) {
+            Response::error($e->getMessage(), 503, [], $e->getErrorCode());
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 400, [], 'OTP_EXPIRED_OR_LOCKED');
         } catch (\Throwable $e) {
@@ -96,6 +101,8 @@ class AuthController
             Response::error($e->getMessage(), 429, [], 'OTP_COOLDOWN');
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 400, [], 'ALREADY_VERIFIED');
+        } catch (MailDeliveryException $e) {
+            Response::error($e->getMessage(), 503, [], $e->getErrorCode());
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 503, [], 'MAIL_DELIVERY_FAILED');
         } catch (\Throwable $e) {
@@ -146,6 +153,8 @@ class AuthController
             Response::error($e->getMessage(), 429, [], 'OTP_COOLDOWN');
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 422, [], 'INVALID_EMAIL');
+        } catch (MailDeliveryException $e) {
+            Response::error($e->getMessage(), 503, [], $e->getErrorCode());
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 503, [], 'MAIL_DELIVERY_FAILED');
         } catch (\Throwable $e) {
@@ -169,6 +178,8 @@ class AuthController
             Response::error($e->getMessage(), 404, [], 'USER_NOT_FOUND');
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 422, [], 'INVALID_OTP');
+        } catch (MailDeliveryException $e) {
+            Response::error($e->getMessage(), 503, [], $e->getErrorCode());
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 400, [], 'OTP_EXPIRED_OR_LOCKED');
         } catch (\Throwable $e) {
@@ -197,6 +208,8 @@ class AuthController
             Response::error($e->getMessage(), 404, [], 'USER_NOT_FOUND');
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 422, [], 'INVALID_RESET_REQUEST');
+        } catch (MailDeliveryException $e) {
+            Response::error($e->getMessage(), 503, [], $e->getErrorCode());
         } catch (\RuntimeException $e) {
             Response::error($e->getMessage(), 400, [], 'RESET_TOKEN_INVALID_OR_EXPIRED');
         } catch (\Throwable $e) {
@@ -266,6 +279,8 @@ class AuthController
             Response::json([], 'Password changed successfully');
         } catch (\InvalidArgumentException $e) {
             Response::error($e->getMessage(), 400, [], 'PASSWORD_MISMATCH');
+        } catch (MailDeliveryException $e) {
+            Response::error($e->getMessage(), 503, [], $e->getErrorCode());
         } catch (\Throwable $e) {
             Response::serverError($e->getMessage());
         }

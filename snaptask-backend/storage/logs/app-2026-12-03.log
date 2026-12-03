@@ -2,3 +2,140 @@
 [2026-12-03 04:29:07] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
 [2026-12-03 04:29:07] [ERROR] Uncaught Exception: Call to undefined method stdClass::toArray() {"file":"C:\\Users\\SCAD LAB\\AndroidStudioProjects\\snaptask\\snaptask-backend\\app\\Controllers\\AuthController.php","line":235,"trace":"#0 C:\\Users\\SCAD LAB\\AndroidStudioProjects\\snaptask\\snaptask-backend\\app\\Core\\Router.php(158): App\\Controllers\\AuthController->me(Object(App\\Core\\Request))\n#1 C:\\Users\\SCAD LAB\\AndroidStudioProjects\\snaptask\\snaptask-backend\\app\\Core\\Router.php(131): App\\Core\\Router->executeHandler(Array, Object(App\\Core\\Request))\n#2 C:\\Users\\SCAD LAB\\AndroidStudioProjects\\snaptask\\snaptask-backend\\public\\index.php(82): App\\Core\\Router->dispatch(Object(App\\Core\\Request))\n#3 {main}"}
 [2026-12-03 04:29:37] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:43:13] [ERROR] PHP Error [2]: Undefined array key "sort" in C:\Users\SCAD LAB\AndroidStudioProjects\snaptask\snaptask-backend\app\Repositories\DatedItemRepository.php:85
+[2026-12-03 04:44:56] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:45:00] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:46:02] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:46:04] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:46:05] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:46:07] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:48:02] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:48:03] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:48:04] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:49:48] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:49:49] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 04:51:13] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:05:28] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:05:29] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:05:31] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:06:44] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:06:46] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:06:46] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:06:47] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:06:48] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:06:48] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:06:49] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:08:22] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:08:23] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:08:24] [ERROR] SMTP configuration is incomplete in .env (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM_ADDRESS).
+[2026-12-03 05:09:56] [INFO] [LOCAL DEV MAIL LOG] To: testuser@snaptask.app (Test User) | Subject: SnapTask – Verify Your Email Address (OTP)
+Hello Test User,
+
+Your SnapTask email verification OTP is: 432541
+This code expires in 5 minutes and is single-use.
+
+Activity: Account Registration Verification
+Date & Time: 2026-12-03 05:09:56 CET
+Security Notice: Never share this code with anyone. If you did not create a SnapTask account, ignore this email.
+
+[2026-12-03 05:10:16] [INFO] [LOCAL DEV MAIL LOG] To: newuser@snaptask.app (New User) | Subject: SnapTask – Verify Your Email Address (OTP)
+Hello New User,
+
+Your SnapTask email verification OTP is: 275029
+This code expires in 5 minutes and is single-use.
+
+Activity: Account Registration Verification
+Date & Time: 2026-12-03 05:10:16 CET
+Security Notice: Never share this code with anyone. If you did not create a SnapTask account, ignore this email.
+
+[2026-12-03 05:10:17] [INFO] [LOCAL DEV MAIL LOG] To: kevinasenthilkumar@gmail.com (kevina) | Subject: SnapTask – Verify Your Email Address (OTP)
+Hello kevina,
+
+Your SnapTask email verification OTP is: 197542
+This code expires in 5 minutes and is single-use.
+
+Activity: Account Registration Verification
+Date & Time: 2026-12-03 05:10:17 CET
+Security Notice: Never share this code with anyone. If you did not create a SnapTask account, ignore this email.
+
+[2026-12-03 05:19:15] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 05:19:17] [ERROR] SMTP network/firewall connection failed. {"host":"127.0.0.1","port":59999,"encryption":"none","errno":10061,"error":"No connection could be made because the target machine actively refused it"}
+[2026-12-03 05:20:38] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 05:20:38] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 05:20:39] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 05:22:20] [INFO] Email sent successfully via PHPMailer SMTP. {"to":"user@example.com","subject":"SnapTask \u2013 Verify Your Email Address (OTP)","host":"127.0.0.1","port":50768}
+[2026-12-03 05:22:20] [INFO] Email sent successfully via PHPMailer SMTP. {"to":"user@example.com","subject":"SnapTask \u2013 Email Verified Successfully","host":"127.0.0.1","port":50768}
+[2026-12-03 05:22:20] [INFO] Email sent successfully via PHPMailer SMTP. {"to":"user@example.com","subject":"SnapTask \u2013 Password Reset Verification Code","host":"127.0.0.1","port":50768}
+[2026-12-03 05:22:20] [INFO] Email sent successfully via PHPMailer SMTP. {"to":"user@example.com","subject":"SnapTask \u2013 Your Password Was Reset","host":"127.0.0.1","port":50768}
+[2026-12-03 05:22:20] [INFO] Email sent successfully via PHPMailer SMTP. {"to":"user@example.com","subject":"SnapTask \u2013 Security Alert: Password Changed","host":"127.0.0.1","port":50768}
+[2026-12-03 07:47:46] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:47:47] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:47:52] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:47:53] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:47:53] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:47:54] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:47:55] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:47:56] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:49:11] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:49:12] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:49:13] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:49:49] [INFO] [LOCAL DEV MAIL LOG] To: johndoe@snaptask.app (John Doe) | Subject: SnapTask – Verify Your Email Address (OTP)
+Hello John Doe,
+
+Your SnapTask email verification OTP is: 500802
+This code expires in 5 minutes and is single-use.
+
+Activity: Account Registration Verification
+Date & Time: 2026-12-03 07:49:49 CET
+Security Notice: Never share this code with anyone. If you did not create a SnapTask account, ignore this email.
+
+[2026-12-03 07:49:58] [INFO] [LOCAL DEV MAIL LOG] To: kevinasenthilkumar@gmail.com (kevina) | Subject: SnapTask – Verify Your Email Address (OTP)
+Hello kevina,
+
+Your SnapTask email verification OTP is: 629521
+This code expires in 5 minutes and is single-use.
+
+Activity: Account Registration Verification
+Date & Time: 2026-12-03 07:49:58 CET
+Security Notice: Never share this code with anyone. If you did not create a SnapTask account, ignore this email.
+
+[2026-12-03 07:54:31] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:54:33] [ERROR] SMTP network/firewall connection failed. {"host":"127.0.0.1","port":59999,"encryption":"none","errno":10061,"error":"No connection could be made because the target machine actively refused it"}
+[2026-12-03 07:56:58] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:56:59] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:00] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:01] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:19] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:30] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:31] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:56] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:58] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:58] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:57:59] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:58:00] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:58:01] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:58:02] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:58:02] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:37] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:38] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:39] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:39] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:40] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:41] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:41] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:41] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:42] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:42] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:43] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 07:59:56] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:01:17] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:01:18] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:01:18] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:01:25] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:01:51] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:01:52] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_USERNAME","SMTP_PASSWORD","MAIL_FROM_ADDRESS"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:44:44] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_PASSWORD"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:44:47] [ERROR] SMTP network/firewall connection failed. {"host":"127.0.0.1","port":59999,"encryption":"none","errno":10061,"error":"No connection could be made because the target machine actively refused it"}
+[2026-12-03 08:45:15] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_PASSWORD"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:45:15] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_PASSWORD"],"host":"smtp.gmail.com","port":587}
+[2026-12-03 08:45:16] [ERROR] SMTP configuration is incomplete in .env. {"missing_keys":["SMTP_PASSWORD"],"host":"smtp.gmail.com","port":587}
