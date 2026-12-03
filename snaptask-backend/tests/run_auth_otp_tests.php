@@ -214,6 +214,11 @@ try {
     assertTrueCustom($expiredBlocked, 'Expired OTP is rejected after 5-minute window');
 
     // 13. Real MailService throws honest SMTP_NOT_CONFIGURED when SMTP credentials are empty
+    putenv('SMTP_PASSWORD=');
+    putenv('MAIL_HTTPS_RELAY_URL=');
+    $_ENV['SMTP_PASSWORD'] = '';
+    $_ENV['MAIL_HTTPS_RELAY_URL'] = '';
+
     $realMailer = new MailService();
     $smtpCheckThrew = false;
     try {
@@ -224,12 +229,14 @@ try {
     assertTrueCustom($smtpCheckThrew, 'Real PHPMailer MailService throws SMTP_NOT_CONFIGURED when credentials are blank');
 
     // 14. Real MailService distinguishes network/firewall error when unreachable host/port configured in memory
+    putenv('MAIL_TRANSPORT=smtp');
     putenv('SMTP_HOST=127.0.0.1');
     putenv('SMTP_PORT=59999');
     putenv('SMTP_ENCRYPTION=none');
     putenv('SMTP_USERNAME=test@example.com');
     putenv('SMTP_PASSWORD=dummy-test-only');
     putenv('MAIL_FROM_ADDRESS=test@example.com');
+    $_ENV['MAIL_TRANSPORT'] = 'smtp';
     $_ENV['SMTP_HOST'] = '127.0.0.1';
     $_ENV['SMTP_PORT'] = '59999';
     $_ENV['SMTP_ENCRYPTION'] = 'none';
@@ -245,7 +252,21 @@ try {
     }
     assertTrueCustom($networkThrew, 'Real MailService distinguishes SMTP_NETWORK_ERROR on closed/blocked port');
 
-    echo "\nALL 16 BACKEND OTP & PASSWORD SECURITY CHECKS PASSED!\n";
+    // 15. MAIL_TRANSPORT=auto uses HTTPS relay fallback cleanly if SMTP port is blocked and relay rejects invalid endpoint
+    putenv('MAIL_TRANSPORT=auto');
+    putenv('MAIL_HTTPS_RELAY_URL=http://127.0.0.1:59998/exec');
+    $_ENV['MAIL_TRANSPORT'] = 'auto';
+    $_ENV['MAIL_HTTPS_RELAY_URL'] = 'http://127.0.0.1:59998/exec';
+
+    $relayAttempted = false;
+    try {
+        $realMailer->sendPasswordChangedNotificationEmail($testEmail, 'Test User');
+    } catch (MailDeliveryException $e) {
+        $relayAttempted = str_contains($e->getMessage(), 'HTTPS mail relay');
+    }
+    assertTrueCustom($relayAttempted, 'MAIL_TRANSPORT=auto cleanly falls back to HTTPS mail relay when SMTP is blocked');
+
+    echo "\nALL 17 BACKEND OTP & PASSWORD SECURITY CHECKS PASSED!\n";
 } finally {
     // Cleanup synthetic test user & cascade rows
     $pdo->prepare('DELETE FROM users WHERE email = ?')->execute([$testEmail]);

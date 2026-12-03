@@ -84,8 +84,34 @@ class Mail
         return max(60, (int)self::env('RESET_TOKEN_EXPIRY_SECONDS', '600'));
     }
 
+    public static function transport(): string
+    {
+        $val = strtolower(trim(self::env('MAIL_TRANSPORT', 'auto')));
+        return in_array($val, ['smtp', 'https_relay', 'auto'], true) ? $val : 'auto';
+    }
+
+    public static function httpsRelayUrl(): string
+    {
+        return trim(self::env('MAIL_HTTPS_RELAY_URL', ''));
+    }
+
+    public static function httpsRelaySecret(): string
+    {
+        return trim(self::env('MAIL_HTTPS_RELAY_SECRET', ''));
+    }
+
+    public static function hasHttpsRelay(): bool
+    {
+        $url = self::httpsRelayUrl();
+        return $url !== '' && filter_var($url, FILTER_VALIDATE_URL) !== false;
+    }
+
     public static function missingConfigKeys(): array
     {
+        if (self::transport() === 'https_relay') {
+            return self::hasHttpsRelay() ? [] : ['MAIL_HTTPS_RELAY_URL'];
+        }
+
         $missing = [];
         if (self::host() === '') {
             $missing[] = 'SMTP_HOST';
@@ -100,6 +126,9 @@ class Mail
         }
         if (self::fromAddress() === '') {
             $missing[] = 'MAIL_FROM_ADDRESS';
+        }
+        if (!empty($missing) && self::transport() === 'auto' && self::hasHttpsRelay()) {
+            return [];
         }
         return $missing;
     }

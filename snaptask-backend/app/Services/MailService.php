@@ -159,8 +159,9 @@ class MailService implements MailServiceInterface
     {
         $missingKeys = Mail::missingConfigKeys();
         if (!empty($missingKeys)) {
-            Logger::error('SMTP configuration is incomplete in .env.', [
+            Logger::error('Mail configuration is incomplete in .env.', [
                 'missing_keys' => $missingKeys,
+                'transport' => Mail::transport(),
                 'host' => Mail::host(),
                 'port' => Mail::port(),
             ]);
@@ -168,6 +169,12 @@ class MailService implements MailServiceInterface
                 'Email service is not configured on the server. Missing in .env: ' . implode(', ', $missingKeys) . '.',
                 'SMTP_NOT_CONFIGURED'
             );
+        }
+
+        $transport = Mail::transport();
+        if ($transport === 'https_relay') {
+            $this->sendViaHttpsRelay($toEmail, $toName, $subject, $htmlBody, $textBody);
+            return;
         }
 
         $host = Mail::host();
@@ -181,9 +188,19 @@ class MailService implements MailServiceInterface
             : "tcp://{$host}:{$port}";
         $errno = 0;
         $errstr = '';
-        $probeTimeout = min($timeout, 6);
+        $probeTimeout = Mail::hasHttpsRelay() ? min($timeout, 2) : min($timeout, 5);
         $socket = @stream_socket_client($connectTarget, $errno, $errstr, $probeTimeout);
         if ($socket === false) {
+            if ($transport === 'auto' && Mail::hasHttpsRelay()) {
+                Logger::warning('Outbound SMTP port unreachable; falling back to HTTPS mail relay.', [
+                    'host' => $host,
+                    'port' => $port,
+                    'errno' => $errno,
+                ]);
+                $this->sendViaHttpsRelay($toEmail, $toName, $subject, $htmlBody, $textBody);
+                return;
+            }
+
             Logger::error('SMTP network/firewall connection failed.', [
                 'host' => $host,
                 'port' => $port,
@@ -263,5 +280,81 @@ class MailService implements MailServiceInterface
             ]);
             throw new MailDeliveryException($publicMsg, $errorCode, $e);
         }
+    }
+
+    private function sendViaHttpsRelay(
+        string $toEmail,
+        string $toName,
+        string $subject,
+        string $htmlBody,
+        string $textBody
+    ): void {
+        if (!function_exists('curl_init')) {
+            throw new MailDeliveryException('PHP cURL extension is required for HTTPS mail relay.', 'MAIL_DELIVERY_FAILED');
+        }
+
+        $relayUrl = Mail::httpsRelayUrl();
+        $payload = json_encode([
+            'secret' => Mail::httpsRelaySecret(),
+            'to' => $toEmail,
+            'to_name' => $toName,
+            'from_name' => Mail::fromName(),
+            'subject' => $subject,
+            'html_body' => $htmlBody,
+            'text_body' => $textBody,
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $ch = curl_init($relayUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+                'Accept: application/json',
+            ],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 5,
+            CURLOPT_TIMEOUT => Mail::timeout(),
+            CURLOPT_CONNECTTIMEOUT => 10,
+        ]);
+
+        $responseBody = curl_exec($ch);
+        $curlErrno = curl_errno($ch);
+        $curlError = curl_error($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($curlErrno !== 0 || $responseBody === false) {
+            Logger::error('HTTPS mail relay transport error.', [
+                'to' => $toEmail,
+                'subject' => $subject,
+                'curl_errno' => $curlErrno,
+                'error' => $curlError,
+            ]);
+            throw new MailDeliveryException(
+                'Unable to reach HTTPS mail relay: ' . ($curlError !== '' ? $curlError : 'network error'),
+                'SMTP_NETWORK_ERROR'
+            );
+        }
+
+        $decoded = json_decode((string)$responseBody, true);
+        if ($httpCode < 200 || $httpCode >= 300 || !is_array($decoded) || empty($decoded['success'])) {
+            $errMsg = is_array($decoded) && !empty($decoded['error'])
+                ? (string)$decoded['error']
+                : "HTTP {$httpCode} from HTTPS mail relay";
+            Logger::error('HTTPS mail relay rejected email delivery.', [
+                'to' => $toEmail,
+                'subject' => $subject,
+                'http_code' => $httpCode,
+                'error' => $errMsg,
+            ]);
+            throw new MailDeliveryException('HTTPS mail relay failed: ' . $errMsg, 'MAIL_DELIVERY_FAILED');
+        }
+
+        Logger::info('Email sent successfully via HTTPS mail relay.', [
+            'to' => $toEmail,
+            'subject' => $subject,
+        ]);
     }
 }
