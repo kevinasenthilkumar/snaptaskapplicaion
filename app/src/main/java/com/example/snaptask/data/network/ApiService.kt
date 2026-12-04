@@ -8,25 +8,10 @@ interface ApiService {
 
     // ── Auth ──────────────────────────────────────────────────────────
     @POST("auth/register")
-    suspend fun register(@Body request: RegisterRequest): Response<ApiResponse<RegisterPendingResponse>>
-
-    @POST("auth/verify-email")
-    suspend fun verifyEmailOtp(@Body request: VerifyEmailOtpRequest): Response<ApiResponse<AuthResponse>>
-
-    @POST("auth/resend-verification-otp")
-    suspend fun resendVerificationOtp(@Body request: ResendOtpRequest): Response<ApiResponse<ForgotPasswordResponse>>
+    suspend fun register(@Body request: RegisterRequest): Response<ApiResponse<AuthResponse>>
 
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): Response<ApiResponse<AuthResponse>>
-
-    @POST("auth/forgot-password")
-    suspend fun forgotPassword(@Body request: ForgotPasswordRequest): Response<ApiResponse<ForgotPasswordResponse>>
-
-    @POST("auth/forgot-password/verify-otp")
-    suspend fun verifyForgotPasswordOtp(@Body request: VerifyResetOtpRequest): Response<ApiResponse<VerifyResetOtpResponse>>
-
-    @POST("auth/forgot-password/reset")
-    suspend fun resetPassword(@Body request: ResetPasswordRequest): Response<ApiResponse<Unit>>
 
     @POST("auth/refresh")
     suspend fun refreshToken(@Body request: RefreshTokenRequest): Response<ApiResponse<AuthResponse>>

@@ -11,7 +11,6 @@ class User
     public string $name;
     public ?string $avatar_url = null;
     public string $status = 'active';
-    public ?string $email_verified_at = null;
     public ?string $created_at = null;
     public ?string $updated_at = null;
 
@@ -23,7 +22,6 @@ class User
             'name' => $this->name,
             'avatar_url' => $this->avatar_url,
             'status' => $this->status,
-            'email_verified_at' => $this->email_verified_at,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

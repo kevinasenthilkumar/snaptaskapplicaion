@@ -28,7 +28,7 @@ class AuthMiddleware
 
         $userId = (int)$payload['sub'];
         $pdo = Database::getConnection();
-        $stmt = $pdo->prepare('SELECT id, email, name, avatar_url, status, email_verified_at, created_at, updated_at FROM users WHERE id = ? LIMIT 1');
+        $stmt = $pdo->prepare('SELECT id, email, name, avatar_url, status, created_at, updated_at FROM users WHERE id = ? LIMIT 1');
         $stmt->execute([$userId]);
         $user = $stmt->fetchObject(User::class);
 
@@ -39,11 +39,6 @@ class AuthMiddleware
 
         if ($user->status !== 'active') {
             Response::forbidden('User account is currently ' . $user->status);
-            return;
-        }
-
-        if ($user->email_verified_at === null) {
-            Response::forbidden('Please verify your email address before continuing.');
             return;
         }
 

@@ -28,12 +28,10 @@ import com.example.snaptask.ui.theme.SnaptaskTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import com.example.snaptask.ui.auth.CreateAccountScreen
-import com.example.snaptask.ui.auth.ForgotPasswordScreen
 import com.example.snaptask.ui.auth.LoginScreen
 import com.example.snaptask.ui.auth.MyProfileScreen
 import com.example.snaptask.ui.auth.ProfileSetupScreen
 import com.example.snaptask.ui.auth.SplashScreen
-import com.example.snaptask.ui.auth.VerifyEmailScreen
 import com.example.snaptask.ui.cleanup.CleanupInProgressScreen
 import com.example.snaptask.ui.cleanup.CleanupReviewScreen
 import com.example.snaptask.ui.cleanup.CleanupSuccessScreen
@@ -54,14 +52,12 @@ import com.example.snaptask.ui.recovery.AccessRecoveryScreen
 import com.example.snaptask.ui.reminders.RemindersScreen
 import com.example.snaptask.ui.scanning.ScreenshotScanningScreen
 import com.example.snaptask.ui.settings.AutomationSettingsScreen
-import com.example.snaptask.ui.settings.ChangePasswordScreen
 import com.example.snaptask.ui.settings.CleanupRulesScreen
 import com.example.snaptask.ui.settings.PermissionsPrivacyScreen
 import com.example.snaptask.ui.settings.SettingsScreen
 import com.example.snaptask.ui.welcome.WelcomeScreen
 import com.example.snaptask.ui.game.*
 import com.example.snaptask.viewmodel.AuthViewModel
-import com.example.snaptask.viewmodel.ForgotPasswordStep
 import com.example.snaptask.viewmodel.DatedItemsViewModel
 import com.example.snaptask.viewmodel.HomeViewModel
 import com.example.snaptask.viewmodel.NonDatedItemsViewModel
@@ -77,9 +73,7 @@ private enum class Screen {
     Splash,
     Welcome,
     Login,
-    ForgotPassword,
     CreateAccount,
-    VerifyEmailOtp,
     ProfileSetup,
     // ── Existing onboarding (new-user only, runs after ProfileSetup) ────────
     Onboarding,
@@ -106,7 +100,6 @@ private enum class Screen {
     CleanupRules,
     PermissionsPrivacy,
     MyProfile,
-    ChangePassword,
     // ── Gamification / Game Zone ────────────────────────────────────────────
     CombinedGame,
     GameStreakHistory,
@@ -348,37 +341,13 @@ fun SnapTaskApp() {
         }
 
         Screen.Login -> {
-            BackHandler {
-                authViewModel.clearError()
-                authViewModel.clearLoginSuccessBanner()
-                screen = Screen.Welcome
-            }
+            BackHandler { screen = Screen.Welcome }
             LoginScreen(
-                onBack = {
-                    authViewModel.clearError()
-                    authViewModel.clearLoginSuccessBanner()
-                    screen = Screen.Welcome
-                },
+                onBack = { screen = Screen.Welcome },
                 onLoginSuccess = { screen = Screen.HomeDashboard },
-                onNavigateToCreateAccount = {
-                    authViewModel.clearError()
-                    authViewModel.clearLoginSuccessBanner()
-                    screen = Screen.CreateAccount
-                },
-                onForgotPassword = {
-                    authViewModel.resetForgotPasswordFlow()
-                    authViewModel.clearLoginSuccessBanner()
-                    screen = Screen.ForgotPassword
-                },
-                onVerifyPendingEmail = if (authState.pendingVerificationEmail != null) {
-                    {
-                        authViewModel.clearError()
-                        screen = Screen.VerifyEmailOtp
-                    }
-                } else null,
+                onNavigateToCreateAccount = { screen = Screen.CreateAccount },
                 isLoading = authState.isLoading,
                 errorMessage = authState.error,
-                successMessage = authState.loginSuccessBanner,
                 onLogin = { email, password ->
                     authViewModel.login(email, password)
                 },
@@ -388,89 +357,17 @@ fun SnapTaskApp() {
             }
         }
 
-        Screen.ForgotPassword -> {
-            BackHandler {
-                authViewModel.resetForgotPasswordFlow()
-                screen = Screen.Login
-            }
-            ForgotPasswordScreen(
-                step = authState.forgotStep,
-                registeredEmail = authState.forgotEmail,
-                isLoading = authState.isLoading,
-                errorMessage = authState.error,
-                infoMessage = authState.infoMessage,
-                onBack = {
-                    authViewModel.resetForgotPasswordFlow()
-                    screen = Screen.Login
-                },
-                onSendOtp = { email -> authViewModel.requestForgotPasswordOtp(email) },
-                onVerifyOtp = { otp -> authViewModel.verifyForgotPasswordOtp(otp) },
-                onResendOtp = { authViewModel.resendForgotPasswordOtp() },
-                onResetPassword = { newPwd, confirmPwd ->
-                    authViewModel.resetForgotPassword(newPwd, confirmPwd)
-                },
-                onBackToLogin = {
-                    authViewModel.resetForgotPasswordFlow()
-                    screen = Screen.Login
-                },
-            )
-            LaunchedEffect(authState.forgotStep) {
-                if (authState.forgotStep == ForgotPasswordStep.Completed) {
-                    kotlinx.coroutines.delay(1600)
-                    authViewModel.resetForgotPasswordFlow()
-                    screen = Screen.Login
-                }
-            }
-        }
-
         Screen.CreateAccount -> {
-            BackHandler {
-                authViewModel.clearError()
-                screen = Screen.Welcome
-            }
+            BackHandler { screen = Screen.Welcome }
             CreateAccountScreen(
-                onBack = {
-                    authViewModel.clearError()
-                    screen = Screen.Welcome
-                },
-                onAccountCreated = { screen = Screen.VerifyEmailOtp },
-                onNavigateToLogin = {
-                    authViewModel.clearError()
-                    screen = Screen.Login
-                },
+                onBack = { screen = Screen.Welcome },
+                onAccountCreated = { screen = Screen.ProfileSetup },
+                onNavigateToLogin = { screen = Screen.Login },
                 isLoading = authState.isLoading,
                 errorMessage = authState.error,
                 onRegister = { name, email, password ->
                     authViewModel.register(name, email, password)
                 },
-            )
-            LaunchedEffect(authState.pendingVerificationEmail) {
-                if (!authState.pendingVerificationEmail.isNullOrBlank()) {
-                    screen = Screen.VerifyEmailOtp
-                }
-            }
-            LaunchedEffect(authState.isLoggedIn) {
-                if (authState.isLoggedIn) screen = Screen.ProfileSetup
-            }
-        }
-
-        Screen.VerifyEmailOtp -> {
-            val pendingEmail = authState.pendingVerificationEmail ?: ""
-            BackHandler {
-                authViewModel.clearPendingVerification()
-                screen = Screen.CreateAccount
-            }
-            VerifyEmailScreen(
-                email = pendingEmail,
-                isLoading = authState.isLoading,
-                errorMessage = authState.error,
-                infoMessage = authState.infoMessage,
-                onBack = {
-                    authViewModel.clearPendingVerification()
-                    screen = Screen.CreateAccount
-                },
-                onVerifyOtp = { otp -> authViewModel.verifyRegistrationOtp(otp) },
-                onResendOtp = { authViewModel.resendRegistrationOtp() },
             )
             LaunchedEffect(authState.isLoggedIn) {
                 if (authState.isLoggedIn) screen = Screen.ProfileSetup
@@ -817,10 +714,6 @@ fun SnapTaskApp() {
                 },
                 onTabSelected = ::handleBottomTab,
                 onOpenProfile = { screen = Screen.MyProfile },
-                onOpenChangePassword = {
-                    authViewModel.clearChangePasswordState()
-                    screen = Screen.ChangePassword
-                },
                 onLogout = ::logout,
             )
         }
@@ -859,25 +752,6 @@ fun SnapTaskApp() {
                 onLogout = ::logout,
                 userName = authState.userName ?: "",
                 userEmail = authState.userEmail ?: "",
-            )
-        }
-
-        Screen.ChangePassword -> {
-            BackHandler {
-                authViewModel.clearChangePasswordState()
-                screen = Screen.Settings
-            }
-            ChangePasswordScreen(
-                isLoading = authState.isLoading,
-                errorMessage = authState.error,
-                successMessage = authState.changePasswordSuccess,
-                onBack = {
-                    authViewModel.clearChangePasswordState()
-                    screen = Screen.Settings
-                },
-                onChangePassword = { currentPwd, newPwd, confirmPwd ->
-                    authViewModel.changePassword(currentPwd, newPwd, confirmPwd)
-                },
             )
         }
 

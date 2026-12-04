@@ -26,7 +26,6 @@ CREATE TABLE IF NOT EXISTS `users` (
     `name` VARCHAR(120) NOT NULL,
     `avatar_url` VARCHAR(500) NULL,
     `status` ENUM('active', 'inactive', 'suspended') NOT NULL DEFAULT 'active',
-    `email_verified_at` DATETIME NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -65,30 +64,6 @@ CREATE TABLE IF NOT EXISTS `password_resets` (
     PRIMARY KEY (`id`),
     INDEX `idx_password_resets_email` (`email`),
     INDEX `idx_password_resets_expires_at` (`expires_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-
-CREATE TABLE IF NOT EXISTS `auth_otps` (
-    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `user_id` BIGINT UNSIGNED NULL,
-    `email` VARCHAR(255) NOT NULL,
-    `purpose` ENUM('email_verification', 'password_reset') NOT NULL,
-    `otp_hash` VARCHAR(255) NOT NULL,
-    `reset_token_hash` VARCHAR(255) NULL,
-    `attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    `max_attempts` TINYINT UNSIGNED NOT NULL DEFAULT 5,
-    `expires_at` DATETIME NOT NULL,
-    `reset_expires_at` DATETIME NULL,
-    `verified_at` DATETIME NULL,
-    `used_at` DATETIME NULL,
-    `ip_address` VARCHAR(45) NULL,
-    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (`id`),
-    INDEX `idx_auth_otps_email_purpose` (`email`, `purpose`),
-    INDEX `idx_auth_otps_expires_at` (`expires_at`),
-    CONSTRAINT `fk_auth_otps_user`
-        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
-        ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

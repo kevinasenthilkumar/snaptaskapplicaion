@@ -17,174 +17,58 @@ class AuthRepository(
 ) {
     suspend fun login(email: String, password: String): Resource<AuthResponse> {
         return try {
-            val response = apiService.login(LoginRequest(email.trim(), password))
+            val response = apiService.login(LoginRequest(email, password))
             if (response.isSuccessful && response.body()?.success == true) {
                 val authData = response.body()!!.data!!
                 prefsManager.saveAuthData(authData.accessToken, authData.refreshToken, authData.user)
                 Resource.Success(authData)
             } else {
-                val (msg, errCode) = parseError(response)
-                Resource.Error(msg, errorCode = errCode)
+                val errorMsg = response.body()?.message ?: parseErrorMessage(response)
+                Resource.Error(errorMsg)
             }
         } catch (e: Exception) {
             Resource.Error(e.message ?: "Network error")
         }
     }
 
-    suspend fun register(name: String, email: String, password: String): Resource<RegisterPendingResponse> {
+    suspend fun register(name: String, email: String, password: String): Resource<AuthResponse> {
         return try {
-            val response = apiService.register(RegisterRequest(email.trim(), password, name.trim()))
-            if (response.isSuccessful && response.body()?.success == true) {
-                val pending = response.body()!!.data!!
-                Resource.Success(pending)
-            } else {
-                val (msg, errCode) = parseError(response)
-                Resource.Error(msg, errorCode = errCode)
-            }
-        } catch (e: Exception) {
-            Resource.Error(e.message ?: "Network error")
-        }
-    }
-
-    suspend fun verifyEmailOtp(email: String, otp: String): Resource<AuthResponse> {
-        return try {
-            val response = apiService.verifyEmailOtp(VerifyEmailOtpRequest(email.trim(), otp.trim()))
+            val response = apiService.register(RegisterRequest(email, password, name))
             if (response.isSuccessful && response.body()?.success == true) {
                 val authData = response.body()!!.data!!
                 prefsManager.saveAuthData(authData.accessToken, authData.refreshToken, authData.user)
                 Resource.Success(authData)
             } else {
-                val (msg, errCode) = parseError(response)
-                Resource.Error(msg, errorCode = errCode)
+                val errorMsg = response.body()?.message ?: parseErrorMessage(response)
+                Resource.Error(errorMsg)
             }
         } catch (e: Exception) {
             Resource.Error(e.message ?: "Network error")
         }
     }
 
-    suspend fun resendVerificationOtp(email: String): Resource<ForgotPasswordResponse> {
-        return try {
-            val response = apiService.resendVerificationOtp(ResendOtpRequest(email.trim()))
-            if (response.isSuccessful && response.body()?.success == true) {
-                Resource.Success(response.body()!!.data!!)
-            } else {
-                val (msg, errCode) = parseError(response)
-                Resource.Error(msg, errorCode = errCode)
-            }
-        } catch (e: Exception) {
-            Resource.Error(e.message ?: "Network error")
-        }
-    }
-
-    suspend fun forgotPassword(email: String): Resource<ForgotPasswordResponse> {
-        return try {
-            val response = apiService.forgotPassword(ForgotPasswordRequest(email.trim()))
-            if (response.isSuccessful && response.body()?.success == true) {
-                Resource.Success(response.body()!!.data!!)
-            } else {
-                val (msg, errCode) = parseError(response)
-                Resource.Error(msg, errorCode = errCode)
-            }
-        } catch (e: Exception) {
-            Resource.Error(e.message ?: "Network error")
-        }
-    }
-
-    suspend fun verifyForgotPasswordOtp(email: String, otp: String): Resource<VerifyResetOtpResponse> {
-        return try {
-            val response = apiService.verifyForgotPasswordOtp(VerifyResetOtpRequest(email.trim(), otp.trim()))
-            if (response.isSuccessful && response.body()?.success == true) {
-                Resource.Success(response.body()!!.data!!)
-            } else {
-                val (msg, errCode) = parseError(response)
-                Resource.Error(msg, errorCode = errCode)
-            }
-        } catch (e: Exception) {
-            Resource.Error(e.message ?: "Network error")
-        }
-    }
-
-    suspend fun resetPassword(
-        email: String,
-        resetToken: String,
-        newPassword: String,
-        confirmPassword: String,
-    ): Resource<String> {
-        return try {
-            val response = apiService.resetPassword(
-                ResetPasswordRequest(
-                    email = email.trim(),
-                    resetToken = resetToken,
-                    newPassword = newPassword,
-                    confirmPassword = confirmPassword,
-                )
-            )
-            if (response.isSuccessful && response.body()?.success == true) {
-                Resource.Success(response.body()?.message ?: "Password reset successfully")
-            } else {
-                val (msg, errCode) = parseError(response)
-                Resource.Error(msg, errorCode = errCode)
-            }
-        } catch (e: Exception) {
-            Resource.Error(e.message ?: "Network error")
-        }
-    }
-
-    suspend fun changePassword(
-        currentPassword: String,
-        newPassword: String,
-        confirmPassword: String,
-    ): Resource<String> {
-        return try {
-            val response = apiService.changePassword(
-                ChangePasswordRequest(
-                    currentPassword = currentPassword,
-                    newPassword = newPassword,
-                    confirmPassword = confirmPassword,
-                )
-            )
-            if (response.isSuccessful && response.body()?.success == true) {
-                Resource.Success(response.body()?.message ?: "Password changed successfully")
-            } else {
-                val (msg, errCode) = parseError(response)
-                Resource.Error(msg, errorCode = errCode)
-            }
-        } catch (e: Exception) {
-            Resource.Error(e.message ?: "Network error")
-        }
-    }
-
-    private fun parseError(response: Response<*>): Pair<String, String?> {
-        val bodyMsg = try {
-            (response.body() as? ApiResponse<*>)?.message
-        } catch (_: Exception) {
-            null
-        }
+    private fun parseErrorMessage(response: Response<*>): String {
         return try {
             val errorJson = response.errorBody()?.string()
             if (!errorJson.isNullOrBlank()) {
                 val jsonObject = JsonParser.parseString(errorJson).asJsonObject
-                val errCode = if (jsonObject.has("error_code") && !jsonObject.get("error_code").isJsonNull) {
-                    jsonObject.get("error_code").asString
-                } else null
-
                 if (jsonObject.has("errors") && jsonObject.get("errors").isJsonObject) {
                     val errorsObj = jsonObject.getAsJsonObject("errors")
                     val firstKey = errorsObj.keySet().firstOrNull()
                     if (firstKey != null) {
                         val element = errorsObj.get(firstKey)
                         if (element.isJsonArray && element.asJsonArray.size() > 0) {
-                            return element.asJsonArray.get(0).asString to errCode
+                            return element.asJsonArray.get(0).asString
                         }
                     }
                 }
-                if (jsonObject.has("message") && !jsonObject.get("message").isJsonNull) {
-                    return jsonObject.get("message").asString to errCode
+                if (jsonObject.has("message")) {
+                    return jsonObject.get("message").asString
                 }
             }
-            (bodyMsg ?: "Request failed (${response.code()})") to null
+            "Request failed (${response.code()})"
         } catch (_: Exception) {
-            (bodyMsg ?: "Request failed (${response.code()})") to null
+            "Request failed (${response.code()})"
         }
     }
 
