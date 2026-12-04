@@ -1,22 +1,33 @@
-import type { ApiResponse } from '@/types/api'
-import { apiClient } from '@/services/apiClient'
+import { apiClient, unwrapApi } from '@/services/apiClient'
+import { normalizeApiError } from '@/services/apiError'
+
+export interface HealthPayload {
+  status: string
+  api_version: string
+  timestamp: string
+}
 
 export interface BackendHealthStatus {
   reachable: boolean
   message: string
+  apiVersion?: string
+  timestamp?: string
 }
 
 export async function checkBackendHealth(): Promise<BackendHealthStatus> {
   try {
-    const response = await apiClient.get<ApiResponse<unknown>>('/health')
+    const data = await unwrapApi<HealthPayload>(apiClient.get('/health'))
     return {
-      reachable: Boolean(response.data?.success ?? true),
-      message: response.data?.message || 'PHP backend online',
+      reachable: data.status === 'healthy',
+      message: `PHP API ${data.api_version} (${data.status})`,
+      apiVersion: data.api_version,
+      timestamp: data.timestamp,
     }
-  } catch {
+  } catch (error) {
+    const apiError = normalizeApiError(error)
     return {
       reachable: false,
-      message: 'Backend not running or unreachable on configured URL',
+      message: apiError.message,
     }
   }
 }
