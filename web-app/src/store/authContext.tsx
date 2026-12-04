@@ -12,42 +12,47 @@ import { tokenStorage } from '@/utilities/storage'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
-  const [hasToken, setHasToken] = useState<boolean>(() => Boolean(tokenStorage.getAccessToken()))
-  const [isInitializing, setIsInitializing] = useState<boolean>(() =>
-    Boolean(tokenStorage.getAccessToken())
-  )
+  const [hasSession, setHasSession] = useState<boolean>(() => tokenStorage.hasSession())
+  const [isInitializing, setIsInitializing] = useState<boolean>(() => tokenStorage.hasSession())
 
   const clearLocalSession = useCallback(() => {
     tokenStorage.clear()
     setUser(null)
-    setHasToken(false)
+    setHasSession(false)
   }, [])
 
   // Subscribe to global Axios 401/refresh-failure session expiry events
   useEffect(() => {
     return onSessionExpired(() => {
       setUser(null)
-      setHasToken(false)
+      setHasSession(false)
       setIsInitializing(false)
     })
   }, [])
 
-  // Bootstrap existing JWT session from localStorage via GET /api/v1/auth/me
+  // Bootstrap session: if access token is not in memory (page reload), rotate via refresh_token
   useEffect(() => {
     let active = true
-    const token = tokenStorage.getAccessToken()
-
-    if (!token) {
+    if (!tokenStorage.hasSession()) {
       return
     }
 
-    authService
-      .getMe()
-      .then((me) => {
-        if (!active) return
-        setUser(me)
-        setHasToken(true)
-      })
+    async function bootstrapSession() {
+      const accessToken = tokenStorage.getAccessToken()
+      const refreshToken = tokenStorage.getRefreshToken()
+
+      if (!accessToken && refreshToken) {
+        const refreshed = await authService.refresh(refreshToken)
+        tokenStorage.setTokens(refreshed.access_token, refreshed.refresh_token)
+      }
+
+      const me = await authService.getMe()
+      if (!active) return
+      setUser(me)
+      setHasSession(true)
+    }
+
+    bootstrapSession()
       .catch(() => {
         if (!active) return
         clearLocalSession()
@@ -65,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await authService.login(payload)
     tokenStorage.setTokens(res.access_token, res.refresh_token)
     setUser(res.user)
-    setHasToken(true)
+    setHasSession(true)
     return res.user
   }, [])
 
@@ -73,12 +78,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await authService.register(payload)
     tokenStorage.setTokens(res.access_token, res.refresh_token)
     setUser(res.user)
-    setHasToken(true)
+    setHasSession(true)
     return res.user
   }, [])
 
   const refreshProfile = useCallback(async (): Promise<User | null> => {
-    if (!tokenStorage.getAccessToken()) return null
+    if (!tokenStorage.hasSession()) return null
     const me = await authService.getMe()
     setUser(me)
     return me
@@ -92,7 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const changePassword = useCallback(async (payload: ChangePasswordRequest): Promise<void> => {
     await authService.changePassword(payload)
-  }, [])
+    // Backend revokes all sessions on password change; clear browser session cleanly
+    clearLocalSession()
+  }, [clearLocalSession])
 
   const logout = useCallback(async (): Promise<void> => {
     try {
@@ -106,13 +113,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clearLocalSession])
 
-  const role: AuthRole = hasToken ? 'user' : 'guest'
+  const role: AuthRole = hasSession ? 'user' : 'guest'
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       role,
-      isAuthenticated: hasToken,
+      isAuthenticated: hasSession,
       isInitializing,
       login,
       register,
@@ -124,7 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       user,
       role,
-      hasToken,
+      hasSession,
       isInitializing,
       login,
       register,

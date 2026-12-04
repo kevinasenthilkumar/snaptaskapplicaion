@@ -12,7 +12,11 @@ class AiService
 
     public static function key(): string
     {
-        return getenv('AI_SERVICE_KEY') ?: 'snaptask_internal_ai_secret_key_2026';
+        $key = getenv('AI_SERVICE_KEY') ?: '';
+        if ($key === '') {
+            throw new \RuntimeException('AI_SERVICE_KEY is not configured in environment.');
+        }
+        return $key;
     }
 
     public static function timeout(): int

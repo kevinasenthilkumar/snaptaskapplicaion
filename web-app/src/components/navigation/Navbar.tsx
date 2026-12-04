@@ -91,6 +91,7 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
               <img
                 src={user.avatar_url}
                 alt={user.name}
+                referrerPolicy="no-referrer"
                 className="h-6 w-6 rounded-full object-cover"
               />
             ) : isAuthenticated && initial ? (

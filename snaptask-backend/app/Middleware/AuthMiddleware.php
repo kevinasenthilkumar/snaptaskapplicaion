@@ -8,7 +8,7 @@ use App\Core\Jwt;
 use App\Core\Request;
 use App\Core\Response;
 use App\Models\User;
-use PDO;
+use App\Repositories\UserRepository;
 
 class AuthMiddleware
 {
@@ -21,9 +21,24 @@ class AuthMiddleware
         }
 
         $payload = Jwt::decode($token);
-        if (!$payload || !isset($payload['sub'])) {
+        if (
+            !$payload ||
+            !isset($payload['sub'], $payload['exp'], $payload['type']) ||
+            $payload['type'] !== 'access'
+        ) {
             Response::unauthorized('Invalid or expired authentication token.');
             return;
+        }
+
+        // Enforce immediate revocation when access tokens carry a session jti
+        if (isset($payload['jti'])) {
+            $userRepo = new UserRepository();
+            $session = $userRepo->findSessionByTokenId((string)$payload['jti']);
+            if (!$session) {
+                Response::unauthorized('Session has been revoked or expired. Please sign in again.');
+                return;
+            }
+            $request->setTokenId((string)$payload['jti']);
         }
 
         $userId = (int)$payload['sub'];
@@ -45,4 +60,3 @@ class AuthMiddleware
         $request->setUser($user);
     }
 }
-

@@ -80,13 +80,9 @@ class Router
         $requestMethod = $request->getMethod();
         $requestPath = $request->getPath();
 
-        // Automatic OPTIONS preflight
+        // Automatic OPTIONS preflight respecting CorsMiddleware allowlist
         if ($requestMethod === 'OPTIONS') {
-            Response::json(['preflight' => true], 'Preflight OK', 200, [], [
-                'Access-Control-Allow-Origin' => '*',
-                'Access-Control-Allow-Methods' => 'GET, POST, PUT, DELETE, OPTIONS, PATCH',
-                'Access-Control-Allow-Headers' => 'Authorization, Content-Type, Accept, X-Requested-With',
-            ]);
+            (new \App\Middleware\CorsMiddleware())->handle($request);
             return;
         }
 
@@ -138,6 +134,7 @@ class Router
                 'auth' => \App\Middleware\AuthMiddleware::class,
                 'cors' => \App\Middleware\CorsMiddleware::class,
                 'ratelimit' => \App\Middleware\RateLimitMiddleware::class,
+                'auth_ratelimit' => \App\Middleware\AuthRateLimitMiddleware::class,
                 default => $mw,
             };
             return new $class();

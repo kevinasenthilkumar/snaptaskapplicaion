@@ -56,19 +56,12 @@ if (file_exists($envFile)) {
 // 3. Register Global Error Handler
 \App\Core\ErrorHandler::register();
 
-// 4. Serve static storage files if requested directly in built-in server
+// 4. Block all direct HTTP access to /storage/ (uploads, logs, rate-limit state)
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 $requestPath = parse_url($requestUri, PHP_URL_PATH) ?? '/';
 
-if (str_starts_with($requestPath, '/storage/')) {
-    $filePath = $rootDir . '/' . ltrim($requestPath, '/');
-    if (file_exists($filePath) && !is_dir($filePath)) {
-        $mime = mime_content_type($filePath) ?: 'application/octet-stream';
-        header("Content-Type: {$mime}");
-        header('Content-Length: ' . filesize($filePath));
-        readfile($filePath);
-        exit;
-    }
+if ($requestPath === '/storage' || str_starts_with($requestPath, '/storage/')) {
+    \App\Core\Response::forbidden('Direct access to storage is disabled. Use authenticated API endpoints.');
 }
 
 // 5. Initialize Router & Request

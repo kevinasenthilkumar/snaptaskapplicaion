@@ -76,6 +76,47 @@ class ScreenshotController
         Response::json(['screenshot' => $screenshot->toArray()]);
     }
 
+    public function streamFile(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        if ($id <= 0) {
+            Response::notFound('Screenshot not found.');
+            return;
+        }
+
+        $screenshot = $this->repo->findOwnedById($id, $request->getUserId());
+        if (!$screenshot) {
+            Response::notFound("Screenshot #{$id} not found.");
+            return;
+        }
+
+        $storageBase = realpath(dirname(__DIR__, 2) . '/storage/uploads');
+        $candidate = dirname(__DIR__, 2) . '/storage/' . ltrim((string)$screenshot->file_path, '/');
+        $resolved = realpath($candidate);
+
+        if ($storageBase === false || $resolved === false || !str_starts_with($resolved, $storageBase . DIRECTORY_SEPARATOR) || !is_file($resolved)) {
+            Response::notFound('Screenshot file not found.');
+            return;
+        }
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($resolved) ?: 'application/octet-stream';
+        if (!in_array($mime, ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'], true)) {
+            Response::forbidden('Unsupported media content type.');
+            return;
+        }
+
+        $safeFileName = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename($resolved)) ?: 'screenshot.png';
+        http_response_code(200);
+        Response::applySecurityHeaders(true);
+        header("Content-Type: {$mime}");
+        header('Content-Length: ' . filesize($resolved));
+        header("Content-Disposition: inline; filename=\"{$safeFileName}\"");
+        header('Cache-Control: private, no-store, max-age=0');
+        readfile($resolved);
+        exit;
+    }
+
     public function update(Request $request): void
     {
         $id = (int)$request->param('id');

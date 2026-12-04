@@ -80,6 +80,14 @@ class ScreenshotRepository
         return $row ?: null;
     }
 
+    public function findOwnedById(int $id, int $userId): ?Screenshot
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM screenshots WHERE id = ? AND user_id = ? LIMIT 1');
+        $stmt->execute([$id, $userId]);
+        $row = $stmt->fetchObject(Screenshot::class);
+        return $row ?: null;
+    }
+
     public function findByHash(string $hash, int $userId): ?Screenshot
     {
         $stmt = $this->pdo->prepare('SELECT * FROM screenshots WHERE file_hash = ? AND user_id = ? AND deleted_at IS NULL LIMIT 1');

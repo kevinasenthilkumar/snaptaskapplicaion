@@ -11,13 +11,14 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Enable CORS for local cross-service communication
+allowed_origins = [o.strip() for o in settings.cors_allowed_origins.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["X-API-Key", "Content-Type", "Accept"],
 )
 
 @app.get("/health", response_model=HealthResponse)
@@ -39,4 +40,3 @@ if __name__ == "__main__":
         port=settings.port,
         reload=settings.debug,
     )
-

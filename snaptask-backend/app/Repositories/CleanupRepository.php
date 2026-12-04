@@ -64,7 +64,7 @@ class CleanupRepository
         $baseUrl = rtrim(getenv('APP_URL') ?: 'http://localhost:8000', '/');
         $formatItem = function (array $item) use ($baseUrl): array {
             $item['file_size_formatted'] = round(((int)$item['file_size']) / 1024 / 1024, 2) . ' MB';
-            $item['image_url'] = "{$baseUrl}/storage/" . ltrim($item['file_path'], '/');
+            $item['image_url'] = "{$baseUrl}/api/v1/screenshots/{$item['id']}/file";
             return $item;
         };
 

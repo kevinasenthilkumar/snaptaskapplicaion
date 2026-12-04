@@ -41,11 +41,11 @@ $router->group('/api/v1', ['cors', 'ratelimit'], function (Router $api) {
     });
 
     // --------------------------------------------------------------------------
-    // 1. Authentication (Guest Endpoints)
+    // 1. Authentication (Guest Endpoints — stricter brute-force rate limit)
     // --------------------------------------------------------------------------
-    $api->post('/auth/register', [AuthController::class, 'register']);
-    $api->post('/auth/login', [AuthController::class, 'login']);
-    $api->post('/auth/refresh', [AuthController::class, 'refresh']);
+    $api->post('/auth/register', [AuthController::class, 'register'], ['auth_ratelimit']);
+    $api->post('/auth/login', [AuthController::class, 'login'], ['auth_ratelimit']);
+    $api->post('/auth/refresh', [AuthController::class, 'refresh'], ['auth_ratelimit']);
 
     // --------------------------------------------------------------------------
     // Protected Routes (Require JWT Auth)
@@ -85,6 +85,7 @@ $router->group('/api/v1', ['cors', 'ratelimit'], function (Router $api) {
         $auth->get('/screenshots/duplicates', [ScreenshotController::class, 'duplicates']);
         $auth->get('/screenshots/stats', [ScreenshotController::class, 'stats']);
         $auth->post('/screenshots/bulk-analyze', [ScreenshotController::class, 'bulkAnalyze']);
+        $auth->get('/screenshots/{id}/file', [ScreenshotController::class, 'streamFile']);
         $auth->get('/screenshots/{id}', [ScreenshotController::class, 'show']);
         $auth->put('/screenshots/{id}', [ScreenshotController::class, 'update']);
         $auth->delete('/screenshots/{id}', [ScreenshotController::class, 'delete']);

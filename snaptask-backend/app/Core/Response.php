@@ -8,6 +8,26 @@ namespace App\Core;
  */
 class Response
 {
+    public static function applySecurityHeaders(bool $noStore = true): void
+    {
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('X-XSS-Protection: 0');
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+
+        if ($noStore) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+        }
+
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+        if ($isHttps) {
+            header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+        }
+    }
+
     /**
      * Send a successful JSON response
      */
@@ -19,6 +39,7 @@ class Response
         array $headers = []
     ): void {
         http_response_code($statusCode);
+        self::applySecurityHeaders(true);
         header('Content-Type: application/json; charset=utf-8');
 
         foreach ($headers as $key => $value) {
@@ -46,6 +67,7 @@ class Response
         array $headers = []
     ): void {
         http_response_code($statusCode);
+        self::applySecurityHeaders(true);
         header('Content-Type: application/json; charset=utf-8');
 
         foreach ($headers as $key => $value) {

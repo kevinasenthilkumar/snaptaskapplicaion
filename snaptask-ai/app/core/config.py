@@ -1,11 +1,11 @@
-import os
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 8001
-    debug: bool = True
-    api_key: str = "snaptask_internal_ai_secret_key_2026"
+    debug: bool = False
+    api_key: str
+    cors_allowed_origins: str = "http://localhost:8000,http://127.0.0.1:8000"
 
     ocr_engine: str = "tesseract"
     tesseract_cmd: str = "tesseract"
@@ -20,4 +20,3 @@ class Settings(BaseSettings):
         extra = "ignore"
 
 settings = Settings()
-

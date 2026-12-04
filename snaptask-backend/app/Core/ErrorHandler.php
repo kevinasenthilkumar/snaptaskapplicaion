@@ -18,7 +18,10 @@ class ErrorHandler
             if (!(error_reporting() & $errno)) {
                 return false;
             }
-            Logger::error("PHP Error [{$errno}]: {$errstr} in {$errfile}:{$errline}");
+            Logger::error("PHP Error [{$errno}]", [
+                'file' => basename($errfile),
+                'line' => $errline,
+            ]);
             return true;
         });
 
@@ -27,7 +30,10 @@ class ErrorHandler
         register_shutdown_function(function () {
             $error = error_get_last();
             if ($error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
-                Logger::error("Fatal Error: {$error['message']} in {$error['file']}:{$error['line']}");
+                Logger::error('Fatal Error', [
+                    'file' => basename($error['file']),
+                    'line' => $error['line'],
+                ]);
                 Response::serverError('A fatal application error occurred.');
             }
         });
@@ -35,21 +41,22 @@ class ErrorHandler
 
     public static function handleException(Throwable $e): void
     {
-        Logger::error("Uncaught Exception: " . $e->getMessage(), [
-            'file' => $e->getFile(),
+        $debug = filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOLEAN);
+
+        Logger::error('Uncaught Exception: ' . get_class($e), [
+            'message' => $e->getMessage(),
+            'file' => basename($e->getFile()),
             'line' => $e->getLine(),
-            'trace' => $e->getTraceAsString(),
+            ...($debug ? ['trace' => $e->getTraceAsString()] : []),
         ]);
 
-        $debug = getenv('APP_DEBUG') === 'true';
         $message = $debug ? $e->getMessage() : 'An unexpected server error occurred.';
         $errors = $debug ? [
             'exception' => get_class($e),
-            'file' => $e->getFile(),
+            'file' => basename($e->getFile()),
             'line' => $e->getLine(),
         ] : [];
 
         Response::error($message, 500, $errors, 'SERVER_ERROR');
     }
 }
-

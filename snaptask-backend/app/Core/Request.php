@@ -17,6 +17,7 @@ class Request
     private array $files;
     private array $routeParams = [];
     private ?object $user = null;
+    private ?string $tokenId = null;
 
     public function __construct()
     {
@@ -149,9 +150,26 @@ class Request
         return (int)($this->user->id ?? 0);
     }
 
+    public function setTokenId(?string $tokenId): void
+    {
+        $this->tokenId = $tokenId;
+    }
+
+    public function getTokenId(): ?string
+    {
+        return $this->tokenId;
+    }
+
     public function getClientIp(): string
     {
-        return $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        if (getenv('TRUST_PROXY_HEADERS') === 'true' && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            $parts = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
+            $candidate = trim($parts[0]);
+            if (filter_var($candidate, FILTER_VALIDATE_IP)) {
+                return $candidate;
+            }
+        }
+        return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
     }
 }
 

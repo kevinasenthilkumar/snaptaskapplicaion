@@ -18,9 +18,13 @@ class Database
         if (self::$instance === null) {
             $host = getenv('DB_HOST') ?: '127.0.0.1';
             $port = getenv('DB_PORT') ?: '3306';
-            $dbName = getenv('DB_DATABASE') ?: 'snaptask_db';
-            $username = getenv('DB_USERNAME') ?: 'root';
+            $dbName = getenv('DB_DATABASE') ?: '';
+            $username = getenv('DB_USERNAME') ?: '';
             $password = getenv('DB_PASSWORD') ?: '';
+
+            if ($dbName === '' || $username === '') {
+                Response::serverError("Database connection is not configured.");
+            }
 
             $dsn = "mysql:host={$host};port={$port};dbname={$dbName};charset=utf8mb4";
 

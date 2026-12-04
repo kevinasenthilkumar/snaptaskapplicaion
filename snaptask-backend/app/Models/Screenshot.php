@@ -49,7 +49,7 @@ class Screenshot
     public function toArray(): array
     {
         $baseUrl = rtrim(getenv('APP_URL') ?: 'http://localhost:8000', '/');
-        $publicUrl = "{$baseUrl}/storage/" . ltrim($this->file_path, '/');
+        $publicUrl = "{$baseUrl}/api/v1/screenshots/{$this->id}/file";
 
         $alts = is_string($this->alternatives_json) ? json_decode($this->alternatives_json, true) : $this->alternatives_json;
         $meta = is_string($this->extracted_metadata_json) ? json_decode($this->extracted_metadata_json, true) : $this->extracted_metadata_json;

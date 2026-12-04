@@ -4,6 +4,14 @@ const useDevProxy = import.meta.env.DEV && import.meta.env.VITE_USE_DEV_PROXY !=
 
 function resolveApiBaseUrl(): string {
   if (!useDevProxy) {
+    if (
+      import.meta.env.PROD &&
+      configuredApiBase.startsWith('http://') &&
+      !configuredApiBase.startsWith('http://localhost') &&
+      !configuredApiBase.startsWith('http://127.0.0.1')
+    ) {
+      throw new Error('Production VITE_API_BASE_URL must use HTTPS.')
+    }
     return configuredApiBase
   }
   try {

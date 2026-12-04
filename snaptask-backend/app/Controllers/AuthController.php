@@ -79,7 +79,7 @@ class AuthController
 
     public function logout(Request $request): void
     {
-        $this->authService->logout($request->getUserId());
+        $this->authService->logout($request->getUserId(), $request->getTokenId());
         Response::json([], 'Logged out successfully');
     }
 
@@ -97,7 +97,19 @@ class AuthController
             return;
         }
 
-        $user = $this->authService->updateProfile($request->getUserId(), $validator->validated());
+        $validated = $validator->validated();
+        if (isset($validated['avatar_url']) && $validated['avatar_url'] !== null && $validated['avatar_url'] !== '') {
+            $avatar = trim((string)$validated['avatar_url']);
+            $isSafeHex = (bool)preg_match('/^#[0-9A-Fa-f]{6}$/', $avatar);
+            $isSafeHttps = str_starts_with($avatar, 'https://') && filter_var($avatar, FILTER_VALIDATE_URL) !== false;
+            if (!$isSafeHex && !$isSafeHttps) {
+                Response::validationError(['avatar_url' => ['Avatar URL must be a valid https:// URL or #RRGGBB hex color.']]);
+                return;
+            }
+            $validated['avatar_url'] = $avatar;
+        }
+
+        $user = $this->authService->updateProfile($request->getUserId(), $validated);
         Response::json($user->toArray(), 'Profile updated successfully');
     }
 

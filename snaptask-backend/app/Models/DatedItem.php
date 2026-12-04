@@ -32,7 +32,7 @@ class DatedItem
     public function toArray(): array
     {
         $baseUrl = rtrim(getenv('APP_URL') ?: 'http://localhost:8000', '/');
-        $imageUrl = $this->file_path ? "{$baseUrl}/storage/" . ltrim($this->file_path, '/') : null;
+        $imageUrl = $this->file_path ? "{$baseUrl}/api/v1/screenshots/{$this->screenshot_id}/file" : null;
 
         return [
             'id' => (int)$this->id,

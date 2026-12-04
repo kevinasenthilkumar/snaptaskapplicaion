@@ -136,8 +136,9 @@ export function MyProfilePage() {
       showToast({
         tone: 'success',
         title: 'Password updated',
-        description: 'Your account password has been changed.',
+        description: 'All active sessions were signed out. Please sign in with your new password.',
       })
+      navigate(ROUTES.LOGIN, { replace: true })
     } catch (error) {
       const msg = error instanceof ApiError ? error.message : 'Unable to change password.'
       setPasswordErrors({ server: msg })
@@ -193,6 +194,7 @@ export function MyProfilePage() {
                 <img
                   src={user.avatar_url}
                   alt={user.name}
+                  referrerPolicy="no-referrer"
                   className="h-16 w-16 shrink-0 rounded-full border-2 border-white/15 object-cover"
                 />
               ) : (

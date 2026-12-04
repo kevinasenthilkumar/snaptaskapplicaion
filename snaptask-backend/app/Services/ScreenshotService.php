@@ -56,7 +56,9 @@ class ScreenshotService
         try {
             return $this->analyze($screenshot->id, $userId);
         } catch (\Throwable $e) {
-            Logger::warning("Immediate AI analysis failed for screenshot {$screenshot->id}: " . $e->getMessage());
+            Logger::warning("Immediate AI analysis failed for screenshot {$screenshot->id}", [
+                'exception' => get_class($e),
+            ]);
             return $this->screenshotRepo->findById($screenshot->id, $userId) ?: $screenshot;
         }
     }
@@ -252,7 +254,9 @@ class ScreenshotService
             try {
                 $results[] = $this->analyze((int)$id, $userId)->toArray();
             } catch (\Throwable $e) {
-                Logger::error("Bulk analyze failed for ID {$id}: " . $e->getMessage());
+                Logger::error("Bulk analyze failed for ID {$id}", [
+                    'exception' => get_class($e),
+                ]);
             }
         }
         return $results;

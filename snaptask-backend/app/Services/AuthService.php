@@ -107,8 +107,11 @@ class AuthService
         ];
     }
 
-    public function logout(int $userId): bool
+    public function logout(int $userId, ?string $tokenId = null): bool
     {
+        if ($tokenId !== null && $tokenId !== '') {
+            return $this->userRepo->deleteSessionByTokenId($tokenId);
+        }
         return $this->userRepo->deleteAllSessions($userId);
     }
 
@@ -126,7 +129,12 @@ class AuthService
         }
 
         $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
-        return $this->userRepo->updatePassword($userId, $newHash);
+        $updated = $this->userRepo->updatePassword($userId, $newHash);
+        if ($updated) {
+            // Immediately revoke all existing access and refresh sessions across devices
+            $this->userRepo->deleteAllSessions($userId);
+        }
+        return $updated;
     }
 
     private function generateTokens(User $user, ?string $deviceName = null, ?string $ip = null, ?string $userAgent = null): array
@@ -137,9 +145,10 @@ class AuthService
         $now = time();
         $tokenId = bin2hex(random_bytes(16));
 
-        // Access Token
+        // Access Token (includes jti so server-side logout/password-change revokes immediately)
         $accessPayload = [
             'sub' => $user->id,
+            'jti' => $tokenId,
             'email' => $user->email,
             'name' => $user->name,
             'type' => 'access',

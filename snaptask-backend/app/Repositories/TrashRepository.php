@@ -94,9 +94,10 @@ class TrashRepository
             $pdo->prepare('DELETE FROM screenshots WHERE id = ? AND user_id = ?')->execute([$screenshotId, $userId]);
 
             if ($filePath) {
-                $fullPath = dirname(__DIR__, 2) . '/storage/' . ltrim($filePath, '/');
-                if (file_exists($fullPath)) {
-                    @unlink($fullPath);
+                $uploadsRoot = realpath(dirname(__DIR__, 2) . '/storage/uploads');
+                $resolved = realpath(dirname(__DIR__, 2) . '/storage/' . ltrim((string)$filePath, '/'));
+                if ($uploadsRoot !== false && $resolved !== false && str_starts_with($resolved, $uploadsRoot . DIRECTORY_SEPARATOR) && is_file($resolved)) {
+                    @unlink($resolved);
                 }
             }
             return true;
@@ -114,18 +115,20 @@ class TrashRepository
         }
 
         Database::transaction(function (PDO $pdo) use ($userId, $rows) {
-            $ids = array_column($rows, 'id');
+            $ids = array_values(array_map('intval', array_column($rows, 'id')));
             $in = implode(',', array_fill(0, count($ids), '?'));
 
-            $pdo->prepare('DELETE FROM trash_items WHERE user_id = ?')->execute([$userId]);
+            $pdo->prepare("DELETE FROM trash_items WHERE user_id = ? AND is_restored = 0 AND screenshot_id IN ({$in})")
+                ->execute(array_merge([$userId], $ids));
             $stmt = $pdo->prepare("DELETE FROM screenshots WHERE user_id = ? AND id IN ({$in})");
             $stmt->execute(array_merge([$userId], $ids));
 
+            $uploadsRoot = realpath(dirname(__DIR__, 2) . '/storage/uploads');
             foreach ($rows as $r) {
-                if (!empty($r['file_path'])) {
-                    $path = dirname(__DIR__, 2) . '/storage/' . ltrim($r['file_path'], '/');
-                    if (file_exists($path)) {
-                        @unlink($path);
+                if (!empty($r['file_path']) && $uploadsRoot !== false) {
+                    $resolved = realpath(dirname(__DIR__, 2) . '/storage/' . ltrim((string)$r['file_path'], '/'));
+                    if ($resolved !== false && str_starts_with($resolved, $uploadsRoot . DIRECTORY_SEPARATOR) && is_file($resolved)) {
+                        @unlink($resolved);
                     }
                 }
             }
