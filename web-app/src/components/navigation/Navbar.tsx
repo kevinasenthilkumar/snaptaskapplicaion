@@ -4,8 +4,10 @@ import { Bell, Menu, UploadCloud, User } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
 import { Button, SearchInput } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
+import { cn } from '@/utilities/cn'
 import { ROUTES } from '@/utilities/navigation'
 import { ROUTE_TITLES } from '@/utilities/navConfig'
+import { AVATAR_COLORS, isAvatarImageUrl, resolveAvatarColor } from '@/utilities/validation'
 
 export interface NavbarProps {
   onOpenMobileMenu: () => void
@@ -18,6 +20,10 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
   const [searchQuery, setSearchQuery] = useState('')
 
   const pageTitle = ROUTE_TITLES[pathname] ?? 'SnapTask Workspace'
+  const hasAvatarImage = isAvatarImageUrl(user?.avatar_url)
+  const avatarHex = resolveAvatarColor(user?.avatar_url)
+  const avatarDarkText = AVATAR_COLORS.find((item) => item.hex === avatarHex)?.darkText ?? true
+  const initial = user?.name?.trim().slice(0, 1).toUpperCase()
 
   function handleSearchSubmit() {
     const trimmed = searchQuery.trim()
@@ -81,9 +87,27 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
             to={isAuthenticated ? ROUTES.PROFILE : ROUTES.LOGIN}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-midnight-border bg-midnight-card px-3 text-xs font-medium text-white transition-colors hover:border-gold-primary/40"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gold-primary/15 text-gold-primary">
-              <User className="h-3.5 w-3.5" />
-            </span>
+            {isAuthenticated && hasAvatarImage && user?.avatar_url ? (
+              <img
+                src={user.avatar_url}
+                alt={user.name}
+                className="h-6 w-6 rounded-full object-cover"
+              />
+            ) : isAuthenticated && initial ? (
+              <span
+                style={{ backgroundColor: avatarHex }}
+                className={cn(
+                  'flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold',
+                  avatarDarkText ? 'text-ink-dark' : 'text-white'
+                )}
+              >
+                {initial}
+              </span>
+            ) : (
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gold-primary/15 text-gold-primary">
+                <User className="h-3.5 w-3.5" />
+              </span>
+            )}
             <span className="hidden max-w-[110px] truncate sm:inline">
               {user?.name ?? (isAuthenticated ? 'Account' : 'Sign in')}
             </span>

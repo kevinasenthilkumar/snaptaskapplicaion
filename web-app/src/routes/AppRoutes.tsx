@@ -1,7 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShellLayout } from '@/layouts/AppShellLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
-import { LoginPage, RegisterPage, WelcomePage } from '@/pages/AuthPlaceholderPages'
+import { LoginPage } from '@/pages/auth/LoginPage'
+import { MyProfilePage } from '@/pages/auth/MyProfilePage'
+import { OnboardingPage } from '@/pages/auth/OnboardingPage'
+import { ProfileSetupPage } from '@/pages/auth/ProfileSetupPage'
+import { RegisterPage } from '@/pages/auth/RegisterPage'
+import { WelcomePage } from '@/pages/auth/WelcomePage'
 import { DesignSystemPage } from '@/pages/DesignSystemPage'
 import { ModulePlaceholderPage } from '@/pages/ModulePlaceholderPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -20,7 +25,7 @@ export function AppRoutes() {
         </Route>
       </Route>
 
-      {/* Design System Preview (Available inside AppShellLayout for immediate visual verification) */}
+      {/* Design System Preview */}
       <Route element={<AppShellLayout />}>
         <Route path={ROUTES.DESIGN_SYSTEM} element={<DesignSystemPage />} />
       </Route>
@@ -28,28 +33,8 @@ export function AppRoutes() {
       {/* Authenticated End-User Routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AuthLayout />}>
-          <Route
-            path={ROUTES.PROFILE_SETUP}
-            element={
-              <ModulePlaceholderPage
-                eyebrow="Onboarding"
-                title="Profile Setup"
-                description="First-time display name and avatar preference setup."
-                endpointHint="PUT /api/v1/auth/profile"
-              />
-            }
-          />
-          <Route
-            path={ROUTES.ONBOARDING}
-            element={
-              <ModulePlaceholderPage
-                eyebrow="Getting Started"
-                title="How SnapTask Works"
-                description="Overview of dated items, non-dated vault, and web AI upload."
-                endpointHint="Client Onboarding Flow"
-              />
-            }
-          />
+          <Route path={ROUTES.PROFILE_SETUP} element={<ProfileSetupPage />} />
+          <Route path={ROUTES.ONBOARDING} element={<OnboardingPage />} />
         </Route>
 
         <Route element={<AppShellLayout />}>
@@ -241,21 +226,11 @@ export function AppRoutes() {
               />
             }
           />
-          <Route
-            path={ROUTES.PROFILE}
-            element={
-              <ModulePlaceholderPage
-                eyebrow="Account"
-                title="My Profile"
-                description="View account profile details, update password, or sign out."
-                endpointHint="GET /api/v1/auth/me"
-              />
-            }
-          />
+          <Route path={ROUTES.PROFILE} element={<MyProfilePage />} />
         </Route>
       </Route>
 
-      {/* Fallback 404 inside clean AppShellLayout */}
+      {/* Fallback 404 */}
       <Route element={<AppShellLayout />}>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

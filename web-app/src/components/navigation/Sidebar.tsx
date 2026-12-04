@@ -1,8 +1,11 @@
-import { NavLink } from 'react-router-dom'
-import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
+import { useAuth } from '@/hooks/useAuth'
+import { useToast } from '@/hooks/useToast'
 import { cn } from '@/utilities/cn'
 import { SIDEBAR_SECTIONS } from '@/utilities/navConfig'
+import { ROUTES } from '@/utilities/navigation'
 
 export interface SidebarProps {
   collapsed: boolean
@@ -18,45 +21,79 @@ function SidebarNavContent({
   collapsed: boolean
   onNavigate?: () => void
 }) {
-  return (
-    <nav aria-label="Primary navigation" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-      {SIDEBAR_SECTIONS.map((section) => (
-        <div key={section.title} className="space-y-1">
-          {!collapsed ? (
-            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-dim">
-              {section.title}
-            </p>
-          ) : (
-            <div className="mx-3 my-2 border-t border-midnight-border/70" />
-          )}
+  const { isAuthenticated, logout } = useAuth()
+  const { showToast } = useToast()
+  const navigate = useNavigate()
 
-          {section.items.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                onClick={onNavigate}
-                title={collapsed ? item.label : undefined}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-colors duration-150',
-                    collapsed && 'justify-center px-2',
-                    isActive
-                      ? 'border border-gold-primary/30 bg-gold-primary/15 text-gold-primary'
-                      : 'border border-transparent text-slate-muted hover:bg-midnight-elevated hover:text-white'
-                  )
-                }
-              >
-                <Icon className="h-4.5 w-4.5 shrink-0" />
-                {!collapsed ? <span className="truncate">{item.label}</span> : null}
-              </NavLink>
-            )
-          })}
+  async function handleLogout() {
+    await logout()
+    onNavigate?.()
+    showToast({
+      tone: 'info',
+      title: 'Signed out',
+      description: 'You have been signed out cleanly.',
+    })
+    navigate(ROUTES.WELCOME, { replace: true })
+  }
+
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <nav aria-label="Primary navigation" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+        {SIDEBAR_SECTIONS.map((section) => (
+          <div key={section.title} className="space-y-1">
+            {!collapsed ? (
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-dim">
+                {section.title}
+              </p>
+            ) : (
+              <div className="mx-3 my-2 border-t border-midnight-border/70" />
+            )}
+
+            {section.items.map((item) => {
+              const Icon = item.icon
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  onClick={onNavigate}
+                  title={collapsed ? item.label : undefined}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-colors duration-150',
+                      collapsed && 'justify-center px-2',
+                      isActive
+                        ? 'border border-gold-primary/30 bg-gold-primary/15 text-gold-primary'
+                        : 'border border-transparent text-slate-muted hover:bg-midnight-elevated hover:text-white'
+                    )
+                  }
+                >
+                  <Icon className="h-4.5 w-4.5 shrink-0" />
+                  {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                </NavLink>
+              )
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {isAuthenticated ? (
+        <div className="border-t border-midnight-border p-3">
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={collapsed ? 'Sign out' : undefined}
+            className={cn(
+              'flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 cursor-pointer',
+              collapsed && 'justify-center px-2'
+            )}
+          >
+            <LogOut className="h-4.5 w-4.5 shrink-0" />
+            {!collapsed ? <span>Sign out</span> : null}
+          </button>
         </div>
-      ))}
-    </nav>
+      ) : null}
+    </div>
   )
 }
 
@@ -77,7 +114,7 @@ export function Sidebar({
       >
         <div
           className={cn(
-            'flex h-16 items-center border-b border-midnight-border px-4',
+            'flex h-16 shrink-0 items-center border-b border-midnight-border px-4',
             collapsed ? 'justify-center' : 'justify-between'
           )}
         >
@@ -112,7 +149,7 @@ export function Sidebar({
             onClick={onCloseMobile}
           />
           <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-midnight-border bg-midnight-secondary shadow-2xl">
-            <div className="flex h-16 items-center justify-between border-b border-midnight-border px-4">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-midnight-border px-4">
               <BrandMark />
               <button
                 type="button"
