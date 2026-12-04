@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.snaptask.R
 import com.example.snaptask.data.local.LocalScreenshotEntity
+import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.components.DoodleBackground
 import com.example.snaptask.ui.components.SnapTaskInfoNote
 import com.example.snaptask.ui.components.SnapTaskSecondaryButton
@@ -376,14 +377,15 @@ private fun MascotNook() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(30.dp),
+            .height(34.dp),
     ) {
-        Image(
-            painter = painterResource(R.drawable.img_pocket_doll_mascot_small),
-            contentDescription = null,
-            modifier = Modifier
-                .offset(x = 259.dp, y = 1.dp)
-                .size(width = 18.dp, height = 22.5.dp),
+        AnimatedPocketDoll(
+            drawableRes = R.drawable.img_pocket_doll_mascot_small,
+            width = 18.dp,
+            height = 22.5.dp,
+            modifier = Modifier.offset(x = 259.dp, y = 4.dp),
+            jumpHeightDp = 6f,
+            wanderWidthDp = 8f,
         )
     }
 }

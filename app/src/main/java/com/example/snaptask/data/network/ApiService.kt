@@ -43,6 +43,9 @@ interface ApiService {
     @DELETE("screenshots/{id}")
     suspend fun deleteScreenshot(@Path("id") id: Long): Response<ApiResponse<Unit>>
 
+    @DELETE("trash/{id}")
+    suspend fun purgeFromTrash(@Path("id") id: Long): Response<ApiResponse<Unit>>
+
     @POST("screenshots/{id}/analyze")
     suspend fun analyzeScreenshot(@Path("id") id: Long): Response<ApiResponse<ScreenshotDto>>
 

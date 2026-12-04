@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import {
   Bell,
   Bookmark,
+  BrainCircuit,
   CalendarClock,
   Clock3,
   CopyCheck,
@@ -38,6 +39,7 @@ export const SIDEBAR_SECTIONS: NavSectionConfig[] = [
     title: 'Workspace',
     items: [
       { label: 'Home Dashboard', to: ROUTES.HOME, icon: Home },
+      { label: 'AI & Semantic Search', to: ROUTES.AI_HUB, icon: BrainCircuit },
       { label: 'Upload & Scan', to: ROUTES.SCAN, icon: UploadCloud },
       { label: 'Dated Library', to: ROUTES.DATED_LIBRARY, icon: CalendarClock },
       { label: 'Non-Dated Vault', to: ROUTES.NON_DATED_LIBRARY, icon: Bookmark },
@@ -83,6 +85,7 @@ export const MOBILE_BOTTOM_TABS: NavItemConfig[] = [
 
 export const ROUTE_TITLES: Record<string, string> = {
   [ROUTES.HOME]: 'Home Dashboard',
+  [ROUTES.AI_HUB]: 'AI & Semantic Search',
   [ROUTES.SCAN]: 'Upload & AI Scan',
   [ROUTES.DATED_LIBRARY]: 'Dated Screenshots',
   [ROUTES.NON_DATED_LIBRARY]: 'Non-Dated Vault',

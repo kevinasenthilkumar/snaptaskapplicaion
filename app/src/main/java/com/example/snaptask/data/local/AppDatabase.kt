@@ -389,6 +389,11 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(conte
         notifyDataChanged()
     }
 
+    suspend fun clearLocalScreenshots() = withContext(Dispatchers.IO) {
+        writableDatabase.execSQL("DELETE FROM local_screenshots")
+        notifyDataChanged()
+    }
+
     // ── Gamification Helpers ──────────────────────────────────────────
 
     suspend fun getRandomActiveScreenshots(limit: Int = 5): List<LocalScreenshotEntity> = withContext(Dispatchers.IO) {

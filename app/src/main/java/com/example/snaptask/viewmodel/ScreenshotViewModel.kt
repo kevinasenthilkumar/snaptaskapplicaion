@@ -58,11 +58,8 @@ class ScreenshotViewModel(
         viewModelScope.launch {
             repository.refreshFromDb()
         }
-        repository.registerContentObserver {
-            viewModelScope.launch {
-                repository.queryAndSyncScreenshots()
-            }
-        }
+        // Do not auto-access or auto-scan gallery photos after login/signup;
+        // scanning and MediaStore observation begin only after explicit user action & permission.
     }
 
     override fun onCleared() {
@@ -71,6 +68,7 @@ class ScreenshotViewModel(
     }
 
     fun startScanning() {
+        if (_uiState.value.isScanning) return
         viewModelScope.launch {
             _uiState.value = ScanUiState(isScanning = true, statusText = "Scanning gallery for screenshots...")
             try {
@@ -186,6 +184,16 @@ class ScreenshotViewModel(
     fun refresh() {
         viewModelScope.launch {
             repository.refreshFromDb()
+        }
+    }
+
+    fun dismissScannedLibrary(onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.dismissScannedLibrary()
+            _uiState.value = ScanUiState()
+            _searchResults.value = emptyList()
+            _duplicateGroups.value = null
+            onComplete()
         }
     }
 

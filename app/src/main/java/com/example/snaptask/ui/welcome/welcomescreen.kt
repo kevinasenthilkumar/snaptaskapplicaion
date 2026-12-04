@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.snaptask.R
+import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.components.SnapTaskPrimaryButton
 import com.example.snaptask.ui.components.SnapTaskSecondaryButton
 import com.example.snaptask.ui.theme.SnapTaskColors
@@ -179,21 +180,6 @@ private fun BrandEyebrow() {
 private fun WelcomeEmblem() {
     val transition = rememberInfiniteTransition(label = "welcome")
 
-    val mascotLift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = keyframes {
-                durationMillis = 2000
-                0f at 0 using FigmaEaseInOut
-                (-6f) at 800 using FigmaEaseInOut
-                0f at 1600
-                0f at 2000
-            },
-        ),
-        label = "mascotLift",
-    )
-
     val sparkleAlpha by transition.animateFloat(
         initialValue = 0.55f,
         targetValue = 0.55f,
@@ -223,14 +209,16 @@ private fun WelcomeEmblem() {
                 .offset(y = 30.dp)
                 .size(width = 278.dp, height = 252.dp),
         )
-        Image(
-            painter = painterResource(R.drawable.img_pocket_doll_mascot),
-            contentDescription = null,
+        AnimatedPocketDoll(
+            drawableRes = R.drawable.img_pocket_doll_mascot,
+            width = 100.dp,
+            height = 125.dp,
+            jumpHeightDp = 9f,
+            wanderWidthDp = 5f,
+            durationMs = 2200,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(x = 2.dp, y = 86.dp)
-                .size(width = 100.dp, height = 125.dp)
-                .graphicsLayer { translationY = mascotLift.dp.toPx() },
+                .offset(x = 2.dp, y = 86.dp),
         )
         Image(
             painter = painterResource(R.drawable.ic_sparkles_accent),
@@ -274,14 +262,13 @@ private fun MascotNook() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(30.dp),
+            .height(34.dp),
     ) {
-        Image(
-            painter = painterResource(R.drawable.img_pocket_doll_mascot_small),
-            contentDescription = null,
-            modifier = Modifier
-                .offset(x = 71.dp, y = 1.dp)
-                .size(width = 18.dp, height = 22.5.dp),
+        AnimatedPocketDoll(
+            drawableRes = R.drawable.img_pocket_doll_mascot_small,
+            width = 18.dp,
+            height = 22.5.dp,
+            modifier = Modifier.offset(x = 71.dp, y = 4.dp),
         )
     }
 }

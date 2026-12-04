@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.snaptask.R
+import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.components.SnapTaskPrimaryButton
 import com.example.snaptask.ui.theme.InterFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
@@ -354,10 +355,12 @@ private fun PermissionDialog(
                 .height(20.dp),
             horizontalArrangement = Arrangement.End,
         ) {
-            Image(
-                painter = painterResource(R.drawable.img_pocket_doll_mascot_small),
-                contentDescription = null,
-                modifier = Modifier.size(width = 16.dp, height = 20.dp),
+            AnimatedPocketDoll(
+                drawableRes = R.drawable.img_pocket_doll_mascot_small,
+                width = 16.dp,
+                height = 20.dp,
+                jumpHeightDp = 4f,
+                wanderWidthDp = 4f,
             )
         }
     }
@@ -389,14 +392,13 @@ private fun MascotNook() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(30.dp),
+            .height(34.dp),
     ) {
-        Image(
-            painter = painterResource(R.drawable.img_pocket_doll_mascot_small),
-            contentDescription = null,
-            modifier = Modifier
-                .offset(x = 259.dp, y = 1.dp)
-                .size(width = 18.dp, height = 22.5.dp),
+        AnimatedPocketDoll(
+            drawableRes = R.drawable.img_pocket_doll_mascot_small,
+            width = 18.dp,
+            height = 22.5.dp,
+            modifier = Modifier.offset(x = 259.dp, y = 4.dp),
         )
     }
 }

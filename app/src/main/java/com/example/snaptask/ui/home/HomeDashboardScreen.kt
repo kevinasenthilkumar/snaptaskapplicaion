@@ -21,7 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +92,7 @@ fun HomeDashboardScreen(
     screenshots: List<LocalScreenshotEntity> = emptyList(),
     streakCount: Int = 0,
     onStartScan: () -> Unit,
+    onDismissAll: () -> Unit = {},
     onOpenCategory: (String) -> Unit,
     onDeleteCategory: (String) -> Unit,
     onSelectScreenshot: (Long) -> Unit,
@@ -99,6 +102,7 @@ fun HomeDashboardScreen(
     modifier: Modifier = Modifier,
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var showDismissDialog by remember { mutableStateOf(false) }
     val todayFormatted = remember {
         val sdf = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault())
         sdf.format(Date()).uppercase(Locale.getDefault())
@@ -172,11 +176,12 @@ fun HomeDashboardScreen(
                         placeholder = "Search categories or text",
                     )
 
-                    // Top summary & Scan Again row
+                    // Top summary, Dismiss & Scan Again row
                     ScanAgainBar(
                         totalCount = totalCount,
                         totalSizeFormatted = formatFileSize(totalBytes),
                         onScanAgain = onStartScan,
+                        onDismiss = { showDismissDialog = true },
                     )
 
                     // Categories section
@@ -228,6 +233,46 @@ fun HomeDashboardScreen(
                 onTabSelected = onTabSelected,
             )
         }
+    }
+
+    if (showDismissDialog) {
+        AlertDialog(
+            onDismissRequest = { showDismissDialog = false },
+            containerColor = SnapTaskColors.DarkCard,
+            title = {
+                Text(
+                    text = "Dismiss scanned screenshots?",
+                    style = SectionTitle,
+                    color = SnapTaskColors.TextPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = "This removes all scanned screenshots from SnapTask folders, categories, and cached copies. Original photos in your phone gallery remain untouched.",
+                    style = ActionBody,
+                    color = SnapTaskColors.TextSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDismissDialog = false
+                        onDismissAll()
+                    },
+                ) {
+                    Text(
+                        text = "Dismiss all",
+                        color = SnapTaskColors.Error,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDismissDialog = false }) {
+                    Text(text = "Cancel", color = SnapTaskColors.TextSecondary)
+                }
+            },
+        )
     }
 }
 
@@ -302,6 +347,7 @@ private fun ScanAgainBar(
     totalCount: Int,
     totalSizeFormatted: String,
     onScanAgain: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
     Row(
@@ -314,39 +360,63 @@ private fun ScanAgainBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Text(
                 text = "$totalCount screenshots · $totalSizeFormatted",
                 style = RecordTitle,
                 color = SnapTaskColors.TextPrimary,
             )
             Text(
-                text = "Classified by on-device AI",
+                text = "Classified by AI · Gallery untouched",
                 style = RecordMeta,
                 color = SnapTaskColors.TextSecondary,
             )
         }
 
         Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(SnapTaskColors.GoldenGradient)
-                .clickable(role = Role.Button, onClick = onScanAgain)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_scan_line),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(SnapTaskColors.TextDark),
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = "Scan again",
-                style = inter(13.sp, FontWeight.Bold),
-                color = SnapTaskColors.TextDark,
-            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SnapTaskColors.DarkCardElevated)
+                    .border(1.dp, SnapTaskColors.Error.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button, onClick = onDismiss)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Dismiss",
+                    style = inter(12.sp, FontWeight.SemiBold),
+                    color = SnapTaskColors.Error,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SnapTaskColors.GoldenGradient)
+                    .clickable(role = Role.Button, onClick = onScanAgain)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_scan_line),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(SnapTaskColors.TextDark),
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "Scan again",
+                    style = inter(13.sp, FontWeight.Bold),
+                    color = SnapTaskColors.TextDark,
+                )
+            }
         }
     }
 }

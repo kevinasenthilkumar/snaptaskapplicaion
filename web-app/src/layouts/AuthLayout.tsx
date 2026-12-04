@@ -1,6 +1,7 @@
 import { Link, Outlet } from 'react-router-dom'
 import { Palette, ScanLine, ShieldCheck, Sparkles } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
+import { PocketDollMascot } from '@/components/PocketDollMascot'
 import { ROUTES } from '@/utilities/navigation'
 
 const HIGHLIGHTS = [
@@ -42,9 +43,17 @@ export function AuthLayout() {
       <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-6 py-10 lg:grid-cols-12">
         {/* Editorial Brand Showcase (Desktop Split Pane) */}
         <section className="hidden space-y-6 lg:col-span-6 lg:block">
-          <div className="inline-flex items-center gap-2 rounded-full border border-gold-primary/30 bg-gold-primary/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-gold-primary">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>SMART SCREENSHOT MANAGER</span>
+          <div className="flex items-center gap-4">
+            <PocketDollMascot size="lg" mood="happy" />
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-gold-primary/30 bg-gold-primary/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-gold-primary">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>SMART SCREENSHOT MANAGER</span>
+              </div>
+              <p className="text-xs text-slate-dim">
+                Tap the Pocket Doll to make it jump!
+              </p>
+            </div>
           </div>
 
           <h1 className="text-4xl leading-tight font-semibold tracking-tight text-white xl:text-5xl">
@@ -81,6 +90,9 @@ export function AuthLayout() {
 
         {/* Auth / Onboarding Focused Card Column */}
         <section className="mx-auto w-full max-w-md lg:col-span-6">
+          <div className="mb-3 flex justify-center lg:hidden">
+            <PocketDollMascot size="md" mood="happy" />
+          </div>
           <div className="animate-snap-fade-up rounded-[24px] border border-midnight-border bg-midnight-card p-6 sm:p-8 shadow-xl">
             <Outlet />
           </div>

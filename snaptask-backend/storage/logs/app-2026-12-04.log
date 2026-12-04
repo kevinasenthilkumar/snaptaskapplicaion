@@ -118,3 +118,15 @@
 [2026-12-04 04:56:42] [INFO] User 48 re-uploaded existing screenshot ID 123
 [2026-12-04 09:29:11] [INFO] Audit redaction check with Bearer [REDACTED] token {"password":"[REDACTED]","ocr_text":"[REDACTED]","safe_field":"ok"}
 [2026-12-04 09:29:45] [WARNING] AI Service request failed [0] api/v1/ai/analyze: Failed to connect to localhost port 8001: Connection refused {"duration_ms":2248}
+[2026-12-04 09:45:38] [WARNING] AI Service request failed [0] api/v1/ai/analyze: Failed to connect to localhost port 8001: Connection refused {"duration_ms":3243}
+[2026-12-04 09:57:43] [ERROR] PHP Error [2] {"file":"DatedItemRepository.php","line":132}
+[2026-12-04 09:57:43] [ERROR] PHP Error [2] {"file":"DatedItemRepository.php","line":148}
+[2026-12-04 09:57:44] [ERROR] PHP Error [2] {"file":"NonDatedItemRepository.php","line":140}
+[2026-12-04 09:57:44] [ERROR] PHP Error [2] {"file":"NonDatedItemRepository.php","line":150}
+[2026-12-04 09:57:47] [WARNING] AI Service request failed [0] api/v1/ai/game/generate-puzzle: Failed to connect to localhost port 8001: Connection refused {"duration_ms":3249}
+[2026-12-04 09:58:54] [WARNING] AI Service request failed [0] api/v1/ai/analyze: Failed to connect to localhost port 8001: Connection refused {"duration_ms":3256}
+[2026-12-04 09:58:58] [WARNING] AI Service request failed [0] api/v1/ai/game/generate-puzzle: Failed to connect to localhost port 8001: Connection refused {"duration_ms":3227}
+[2026-12-04 10:05:09] [WARNING] AI Service request failed [0] api/v1/ai/classify: Failed to connect to localhost port 8001: Connection refused {"duration_ms":3243}
+[2026-12-04 10:05:13] [WARNING] AI Service request failed [0] api/v1/ai/extract-dates: Failed to connect to localhost port 8001: Connection refused {"duration_ms":3248}
+[2026-12-04 10:05:15] [WARNING] AI Service request failed [0] api/v1/ai/analyze: Failed to connect to localhost port 8001: Connection refused {"duration_ms":2238}
+[2026-12-04 10:05:19] [WARNING] AI Service request failed [0] api/v1/ai/search/semantic: Failed to connect to localhost port 8001: Connection refused {"duration_ms":3220}

@@ -266,6 +266,19 @@ fun SnapTaskApp() {
         screen = Screen.DeleteConfirmation
     }
 
+    fun requiredPhotoPermissions(): Array<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
     fun hasPhotoPermission(): Boolean {
         val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_IMAGES
@@ -279,12 +292,29 @@ fun SnapTaskApp() {
         return granted || partial
     }
 
-    fun onStartScanFlow() {
-        if (hasPhotoPermission()) {
-            screenshotViewModel.startScanning()
+    val scanPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results.values.any { it } || hasPhotoPermission()) {
             screen = Screen.ScreenshotScanning
         } else {
-            screen = Screen.GalleryPermission
+            screen = Screen.AccessRecovery
+        }
+    }
+
+    fun onStartScanFlow() {
+        if (hasPhotoPermission()) {
+            screen = Screen.ScreenshotScanning
+        } else {
+            scanPermissionLauncher.launch(requiredPhotoPermissions())
+        }
+    }
+
+    fun dismissScannedScreenshots() {
+        screenshotViewModel.dismissScannedLibrary {
+            homeViewModel.loadDashboard()
+            datedViewModel.loadItems()
+            nonDatedViewModel.loadItems()
         }
     }
 
@@ -430,10 +460,7 @@ fun SnapTaskApp() {
             BackHandler { screen = Screen.HomeDashboard }
             GalleryPermissionScreen(
                 onBack = { screen = Screen.HomeDashboard },
-                onAllow = {
-                    screenshotViewModel.startScanning()
-                    screen = Screen.ScreenshotScanning
-                },
+                onAllow = { screen = Screen.ScreenshotScanning },
                 onDontAllow = { screen = Screen.AccessRecovery },
             )
         }
@@ -475,6 +502,7 @@ fun SnapTaskApp() {
                 screenshots = allScreenshots,
                 streakCount = gameStreak.currentStreak,
                 onStartScan = ::onStartScanFlow,
+                onDismissAll = ::dismissScannedScreenshots,
                 onOpenCategory = { cat ->
                     selectedCategory = cat
                     screen = Screen.DatedScreenshots
@@ -512,6 +540,7 @@ fun SnapTaskApp() {
                 },
                 onDeleteRecord = ::requestDeleteScreenshot,
                 onDeleteCategory = ::requestDeleteCategory,
+                onDismissAll = ::dismissScannedScreenshots,
                 onTabSelected = ::handleBottomTab,
             )
         }

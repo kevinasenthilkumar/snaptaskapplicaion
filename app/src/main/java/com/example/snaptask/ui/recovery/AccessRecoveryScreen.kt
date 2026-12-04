@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.snaptask.R
+import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.components.DoodleBackground
 import com.example.snaptask.ui.components.SnapTaskInfoNote
 import com.example.snaptask.ui.components.SnapTaskPrimaryButton
@@ -99,7 +100,7 @@ fun AccessRecoveryScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "No access? No problem. Choose a few screenshots or update permissions when you’re ready.",
+                    text = "SnapTask only needs photo access when you tap Scan My Screenshots so it can read screenshot text and sort them into folders. Nothing is scanned automatically or deleted from your gallery.",
                     style = Supporting,
                     color = SnapTaskColors.TextSecondary,
                     modifier = Modifier.fillMaxWidth(),
@@ -107,12 +108,12 @@ fun AccessRecoveryScreen(
 
                 Emblem()
                 PreferenceCard()
-                SnapTaskInfoNote(text = "With limited access, only selected screenshots appear. You can add more later.")
+                SnapTaskInfoNote(text = "If permission was denied, tap Try again below to re-open the prompt, or enable Photos access in Android Settings.")
 
                 Spacer(Modifier.weight(1f))
 
                 SnapTaskPrimaryButton(
-                    label = "Choose screenshots",
+                    label = "Try again",
                     onClick = onChooseScreenshots,
                 )
                 SnapTaskSecondaryButton(
@@ -270,14 +271,13 @@ private fun MascotNook() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(30.dp),
+            .height(34.dp),
     ) {
-        Image(
-            painter = painterResource(R.drawable.img_pocket_doll_mascot_small),
-            contentDescription = null,
-            modifier = Modifier
-                .offset(x = 259.dp, y = 1.dp)
-                .size(width = 18.dp, height = 22.5.dp),
+        AnimatedPocketDoll(
+            drawableRes = R.drawable.img_pocket_doll_mascot_small,
+            width = 18.dp,
+            height = 22.5.dp,
+            modifier = Modifier.offset(x = 259.dp, y = 4.dp),
         )
     }
 }

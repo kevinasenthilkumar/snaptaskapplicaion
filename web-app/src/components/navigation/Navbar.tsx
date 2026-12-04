@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Menu, UploadCloud, User } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
+import { PocketDollMascot } from '@/components/PocketDollMascot'
 import { Button, SearchInput } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { cn } from '@/utilities/cn'
@@ -48,7 +49,8 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
             <BrandMark />
           </div>
 
-          <div className="hidden lg:block">
+          <div className="hidden items-center gap-2.5 lg:flex">
+            <PocketDollMascot size="sm" showShadow={false} />
             <p className="text-sm font-semibold text-white">{pageTitle}</p>
           </div>
         </div>

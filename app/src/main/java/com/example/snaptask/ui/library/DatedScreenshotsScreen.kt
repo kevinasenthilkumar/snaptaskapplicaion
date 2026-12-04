@@ -21,7 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,11 +85,13 @@ fun DatedScreenshotsScreen(
     onSelectRecord: (Long) -> Unit = {},
     onDeleteRecord: (Long) -> Unit = {},
     onDeleteCategory: (String) -> Unit = {},
+    onDismissAll: () -> Unit = {},
     onTabSelected: (BottomTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember(initialCategory) { mutableStateOf(initialCategory) }
+    var showDismissDialog by remember { mutableStateOf(false) }
 
     val filteredItems = remember(items, query, selectedCategoryFilter) {
         var list = if (query.isBlank()) items
@@ -155,6 +159,33 @@ fun DatedScreenshotsScreen(
                         color = SnapTaskColors.TextSecondary,
                         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
                     )
+
+                    // Dismiss all scanned screenshots button in root Library view
+                    if (!isFolderView && items.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(SnapTaskColors.DarkCard)
+                                .border(1.dp, SnapTaskColors.Error.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .clickable(role = Role.Button, onClick = { showDismissDialog = true })
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Dismiss scanned screenshots",
+                                style = TabLabel,
+                                color = SnapTaskColors.Error,
+                            )
+                            Text(
+                                text = "Clear folders",
+                                style = RecordMeta,
+                                color = SnapTaskColors.TextSecondary,
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
 
                     // Delete category action button if inside a folder
                     if (isFolderView && filteredItems.isNotEmpty()) {
@@ -356,6 +387,46 @@ fun DatedScreenshotsScreen(
                 onTabSelected = onTabSelected,
             )
         }
+    }
+
+    if (showDismissDialog) {
+        AlertDialog(
+            onDismissRequest = { showDismissDialog = false },
+            containerColor = SnapTaskColors.DarkCard,
+            title = {
+                Text(
+                    text = "Dismiss scanned screenshots?",
+                    style = SectionTitle,
+                    color = SnapTaskColors.TextPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = "This removes all scanned screenshots from SnapTask folders, categories, and cached copies so every folder becomes empty. Original photos in your phone gallery remain untouched.",
+                    style = Subtitle,
+                    color = SnapTaskColors.TextSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDismissDialog = false
+                        onDismissAll()
+                    },
+                ) {
+                    Text(
+                        text = "Dismiss all",
+                        color = SnapTaskColors.Error,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDismissDialog = false }) {
+                    Text(text = "Cancel", color = SnapTaskColors.TextSecondary)
+                }
+            },
+        )
     }
 }
 

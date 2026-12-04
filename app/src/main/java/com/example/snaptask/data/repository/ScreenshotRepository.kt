@@ -270,5 +270,47 @@ class ScreenshotRepository(
     }
 
     suspend fun deleteScreenshot(id: Long): Resource<Unit> = safeApiCall { apiService.deleteScreenshot(id) }
+
+    /**
+     * Dismisses all scanned screenshots from SnapTask's local folders, cache, and server copies
+     * without deleting or modifying any original photos in the device gallery.
+     */
+    suspend fun dismissScannedLibrary(): Unit = withContext(Dispatchers.IO) {
+        unregisterContentObserver()
+
+        val activeBackendIds = database.getAllActive().mapNotNull { it.backendId }
+        val trashedBackendIds = database.getTrashed().mapNotNull { it.backendId }
+        val backendIdsToRemove = (activeBackendIds + trashedBackendIds).distinct()
+
+        // Clear local SnapTask folders and classification cache immediately
+        database.clearLocalScreenshots()
+        clearAppImageCache()
+        _screenshotsFlow.value = emptyList()
+        _trashedFlow.value = emptyList()
+
+        // Clean up temporary uploaded copies from SnapTask backend (never touches device gallery)
+        for (backendId in backendIdsToRemove) {
+            try {
+                apiService.deleteScreenshot(backendId)
+                apiService.purgeFromTrash(backendId)
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun clearAppImageCache() {
+        try {
+            val imageCacheDir = java.io.File(context.cacheDir, "image_cache")
+            if (imageCacheDir.exists()) {
+                imageCacheDir.deleteRecursively()
+            }
+            context.cacheDir.listFiles()?.forEach { child ->
+                val name = child.name.lowercase()
+                if (child.isFile && (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".webp") || name.startsWith("snap_"))) {
+                    child.delete()
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
     suspend fun getStats(): Resource<ScreenshotStatsDto> = safeApiCall { apiService.getScreenshotStats() }
 }

@@ -8,6 +8,7 @@ export const ROUTES = {
 
   // Core Authenticated Workspace
   HOME: '/',
+  AI_HUB: '/ai',
   SCAN: '/scan',
   DATED_LIBRARY: '/library/dated',
   NON_DATED_LIBRARY: '/library/non-dated',
