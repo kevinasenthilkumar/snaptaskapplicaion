@@ -533,6 +533,7 @@ fun SnapTaskApp() {
                 initialCategory = selectedCategory,
                 onBack = { screen = Screen.HomeDashboard },
                 onOpenNonDatedTab = {},
+                onStartScan = ::onStartScanFlow,
                 onSelectRecord = { id ->
                     selectedScreenshotId = id
                     val item = allScreenshots.find { it.id == id }

@@ -4,10 +4,11 @@
 
 We have built a production-ready, modular, and secure backend foundation and AI classification microservice for **SnapTask**. The system supports all **23 screens** and workflows of the Android client prototype without modifying the existing Jetpack Compose UI code.
 
-The backend infrastructure is split into three clean layers:
-1. **PHP 8.2+ REST API (`snaptask-backend/`)**: PSR-4 layered architecture with custom lightweight router, PDO database management, JWT authentication, sliding window rate limiting, file upload validation, structured logging, and standardized JSON envelopes.
-2. **Python 3.10+ AI Microservice (`snaptask-ai/`)**: FastAPI service with image preprocessing, perceptual hashing (`dHash`) for screenshot deduplication, configurable Tesseract OCR, regex + `dateparser` date/time extraction, hybrid keyword density classifier (Dated vs Non-Dated), and risk-aware cleanup recommendations.
-3. **Android Clean MVVM Contracts (`android-integration/`)**: Complete architectural specifications, API contracts, Retrofit interfaces, DTOs, Room cache entities, WorkManager workers, and ViewModel/StateFlow integration samples.
+The backend infrastructure spans four layers:
+1. **PHP 8.2+ REST API (`snaptask-backend/`)**: PSR-4 layered architecture with custom lightweight router, PDO database management, JWT authentication (`jti` revocation), sliding-window rate limiting, private authenticated media streaming (`/screenshots/{id}/file`), structured logging with secret redaction, and standardized JSON envelopes.
+2. **Python 3.11 AI Microservice (`snaptask-ai/`)**: FastAPI service with image preprocessing, SHA-256 + `dHash` deduplication, Tesseract OCR, trained scikit-learn 10-category ML classifier (`app/ml/model.joblib`), regex + `dateparser` entity/date extraction, PII flagging, bullet summary synthesis, and 64-D LSA (`TruncatedSVD`) semantic vector retrieval.
+3. **Android Clean MVVM Client (`app/`)**: Jetpack Compose UI organized by the 10 AI category folders (`CategoryUtils.ALL_CATEGORIES`), Google ML Kit on-device OCR + keyword fallback (`LocalClassifier`), Room cache (`local_screenshots`), Retrofit networking, permission-gated scanning, and safe app-library Dismiss.
+4. **React Web Client (`web-app/`)**: React 19 + TypeScript + Vite SPA synced to the exact same PHP backend and MySQL database (`snaptask_db`) across desktop, tablet, and mobile browsers.
 
 ---
 
@@ -59,14 +60,19 @@ The backend infrastructure is split into three clean layers:
 * `app/core/config.py`: Pydantic settings loading from `.env`.
 * `app/core/security.py`: API key header verification (`X-API-Key`).
 * `app/models/schemas.py`: Pydantic input and output DTOs.
-* `app/services/image_service.py`: Preprocessing, resizing, contrast enhancement, SHA256 and dHash calculation.
+* `app/ml/`: `dataset.py`, `train.py`, `model.joblib` (`TF-IDF` + calibrated `LogisticRegression` 10-category model).
+* `app/services/image_service.py`: Preprocessing, resizing, SHA-256 and `dHash` calculation.
 * `app/services/ocr_service.py`: Tesseract OCR engine with fallback.
 * `app/services/date_extraction_service.py`: Date and time extraction with relative date support.
-* `app/services/classification_service.py`: Hybrid rule and keyword density classifier (Dated vs Non-Dated).
-* `app/services/task_extraction_service.py`: Title, location, amount, currency, and suggested reminder extraction.
-* `app/services/cleanup_service.py`: Deduplication check, retention evaluation, and risk scoring.
-* `app/utils/text_utils.py`: Text cleaning, currency symbol parser, and title heuristic.
-* `app/api/routes_ai.py`: REST endpoints for analyze, classify, extract-dates, extract-task, and recommend-cleanup.
+* `app/services/classification_service.py`: Loads `app/ml/model.joblib` to classify into 10 canonical categories (`Tickets`, `Travel`, `Bills & Payments`, `Receipts & Orders`, `Shopping`, `Food & Recipes`, `Study & Notes`, `Chats & Social`, `Maps & Places`, `Other`).
+* `app/services/information_extraction_service.py`: Title, location, amount, currency, and structured entity extraction.
+* `app/services/summary_service.py`: Template-grounded bullet summary generation.
+* `app/services/privacy_service.py`: Sensitive metadata and PII flagging.
+* `app/services/reminder_suggestion_service.py`: Smart reminder time suggestions.
+* `app/services/search_service.py`: 64-D `TruncatedSVD` LSA embeddings and cosine similarity retrieval.
+* `app/services/cleanup_service.py`: Deduplication check and retention rule evaluation (contains legacy `'dated'`/`'non_dated'` branches).
+* `app/services/question_generation_service.py` & `puzzle_generation_service.py`: Daily Challenge trivia & visual puzzles.
+* `app/api/routes_ai.py`: REST endpoints for `/analyze`, `/classify`, `/extract-dates`, `/search/semantic`, `/duplicates`, `/correction`, `/game/generate-questions`, and `/game/generate-puzzle`.
 * `samples/create_samples.py`: Generates sample concert ticket and recipe test images.
 * `tests/`: `test_ocr.py`, `test_date_extraction.py`, `test_classification.py`, `test_cleanup.py`.
 * `requirements.txt`, `.env.example`, `.env`, `README.md`.
@@ -90,9 +96,11 @@ The backend infrastructure is split into three clean layers:
 | `automation_settings` | Daily automation mode (09:00) vs Manual mode with consent |
 | `cleanup_rules` | Custom retention days and lead notification schedules |
 | `media_files` | Physical media metadata, checksum, dimensions |
-| `screenshots` | Screenshots, OCR text, AI classification, hashes, status, `is_kept` |
-| `dated_items` | Time-sensitive screenshots with `event_date`, location, amount |
-| `non_dated_items` | Reference captures (recipes, design, shopping) with color labels |
+| `screenshots` | Core table: uploaded screenshots, OCR text, 10-category `category`, `user_corrected_category`, confidence, hashes, status, `is_kept` |
+| `screenshot_embeddings` | 64-D LSA dense semantic vectors (`vector_json`) linked to `screenshots` |
+| `user_corrections` | Stores user category overrides for future ML retraining |
+| `dated_items` | *(Legacy)* Time-sensitive item extension linked via `screenshot_id` |
+| `non_dated_items` | *(Legacy)* Reference/vault item extension linked via `screenshot_id` |
 | `tags` | User tags for categorizing reference items |
 | `item_tags` | Many-to-many relationship linking non-dated items and tags |
 | `reminders` | Scheduled notifications with snooze counts and completion states |

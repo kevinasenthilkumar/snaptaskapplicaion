@@ -72,12 +72,12 @@ sealed interface HomeEvent {
 
 ---
 
-## 4. WorkManager & Background Sync
+## 4. Permission-Gated Scanning, Classification & Dismiss Flow
 
-* **Screenshot Upload & AI Ingestion**:
-  `ScreenshotUploadWorker` is triggered when the user grants gallery permission or takes new screenshots. It sends multipart file chunks to `POST /api/v1/screenshots/upload` and triggers analysis via `POST /api/v1/screenshots/{id}/analyze`.
-* **Periodic Cleanup Notifications**:
-  `PeriodicWorkRequestBuilder<ReminderSyncWorker>(24, TimeUnit.HOURS)` syncs upcoming reminder notifications at the user's preferred daily time (e.g., `09:00`).
+* **Explicit Permission-Gated Ingestion (`ScreenshotViewModel.startScanning`)**:
+  Neither login nor app startup automatically reads gallery photos. Only when the user taps **"Scan My Screenshots"** and grants Android runtime photo permissions does `ScreenshotRepository.queryAndSyncScreenshots()` query `MediaStore`, run on-device OCR (`LocalOcrProcessor` via ML Kit) and keyword fallback (`LocalClassifier` across 10 categories), and immediately upload each screenshot via `POST /api/v1/screenshots/upload` so the PHP/Python FastAPI pipeline (`model.joblib`) produces authoritative classification, summary, and 64-D embeddings.
+* **Safe Library Dismiss (`ScreenshotRepository.dismissScannedLibrary`)**:
+  Removes scanned entries from local Room (`local_screenshots`), clears cached images (`cacheDir/image_cache`), empties library UI folders, and removes uploaded server copies (`DELETE /screenshots/{id}` + `DELETE /trash/{id}`) while leaving all original device MediaStore photos untouched.
 
 ---
 

@@ -33,12 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +48,7 @@ import coil.compose.AsyncImage
 import com.example.snaptask.R
 import com.example.snaptask.data.local.LocalScreenshotEntity
 import com.example.snaptask.ui.components.ALL_CATEGORIES
+import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.components.BottomTab
 import com.example.snaptask.ui.components.DoodleBackground
 import com.example.snaptask.ui.components.SnapTaskBottomNavigation
@@ -55,6 +58,7 @@ import com.example.snaptask.ui.components.getCategoryIcon
 import com.example.snaptask.ui.theme.AppFontFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
 import com.example.snaptask.ui.theme.SnapTaskType
+import java.util.Locale
 
 private fun inter(
     size: TextUnit,
@@ -82,6 +86,7 @@ fun DatedScreenshotsScreen(
     initialCategory: String = "All",
     onBack: () -> Unit,
     onOpenNonDatedTab: () -> Unit = {},
+    onStartScan: () -> Unit = {},
     onSelectRecord: (Long) -> Unit = {},
     onDeleteRecord: (Long) -> Unit = {},
     onDeleteCategory: (String) -> Unit = {},
@@ -144,47 +149,93 @@ fun DatedScreenshotsScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = if (isFolderView) selectedCategoryFilter else "Your Screenshot Library",
-                        style = Heading,
+                        text = if (isFolderView) "CATEGORY FOLDER" else "AI CLASSIFICATION FOLDERS",
+                        style = inter(11.sp, FontWeight.SemiBold).copy(letterSpacing = 1.2.sp),
+                        color = SnapTaskColors.GoldenYellow,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (isFolderView) selectedCategoryFilter else "Screenshot Library",
+                        style = Heading.copy(fontWeight = FontWeight.Bold),
                         color = SnapTaskColors.TextPrimary,
                     )
                     Text(
                         text = if (isFolderView)
                             "${filteredItems.size} screenshots · $totalSize"
                         else
-                            "${items.size} total screenshots classified across categories",
+                            "Browse screenshots sorted into the 10 trained SnapTask categories or dismiss copies from SnapTask without affecting original files.",
                         style = Subtitle,
                         color = SnapTaskColors.TextSecondary,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
                     )
 
-                    // Dismiss all scanned screenshots button in root Library view
-                    if (!isFolderView && items.isNotEmpty()) {
+                    // Playful Pocket Doll + Golden Scan My Screenshots + Dismiss CTA row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedPocketDoll(
+                            drawableRes = R.drawable.img_pocket_doll_mascot,
+                            width = 48.dp,
+                            height = 58.dp,
+                            jumpHeightDp = 6f,
+                            wanderWidthDp = 4f,
+                        )
+
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .weight(1f)
+                                .height(46.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(SnapTaskColors.DarkCard)
-                                .border(1.dp, SnapTaskColors.Error.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                .clickable(role = Role.Button, onClick = { showDismissDialog = true })
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .background(SnapTaskColors.GoldenYellow)
+                                .clickable(role = Role.Button, onClick = onStartScan)
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "Dismiss scanned screenshots",
-                                style = TabLabel,
-                                color = SnapTaskColors.Error,
+                            Image(
+                                painter = painterResource(R.drawable.ic_scan_line),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(SnapTaskColors.TextDark),
+                                modifier = Modifier.size(16.dp),
                             )
+                            Spacer(Modifier.size(8.dp))
                             Text(
-                                text = "Clear folders",
-                                style = RecordMeta,
-                                color = SnapTaskColors.TextSecondary,
+                                text = "Scan My Screenshots",
+                                style = TabLabel.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                                color = SnapTaskColors.TextDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+
+                        if (!isFolderView && items.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .height(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(SnapTaskColors.DarkCard)
+                                    .border(
+                                        1.dp,
+                                        SnapTaskColors.Error.copy(alpha = 0.45f),
+                                        RoundedCornerShape(14.dp),
+                                    )
+                                    .clickable(role = Role.Button, onClick = { showDismissDialog = true })
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Dismiss",
+                                    style = TabLabel.copy(fontWeight = FontWeight.SemiBold),
+                                    color = SnapTaskColors.Error,
+                                )
+                            }
+                        }
                     }
 
                     // Delete category action button if inside a folder
@@ -224,32 +275,36 @@ fun DatedScreenshotsScreen(
                         Spacer(Modifier.height(10.dp))
                     }
 
-                    SnapTaskSearchField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = if (isFolderView) "Search in $selectedCategoryFilter" else "Search screenshots or text",
-                    )
-                    Spacer(Modifier.height(10.dp))
-
-                    // Pill tabs for fast category navigation
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        PillTab(
-                            label = "All · ${items.size}",
-                            selected = selectedCategoryFilter == "All",
-                            onClick = { selectedCategoryFilter = "All" },
+                    if (isFolderView || items.isNotEmpty()) {
+                        SnapTaskSearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = if (isFolderView) "Search in $selectedCategoryFilter" else "Search screenshots or text",
                         )
-                        ALL_CATEGORIES.forEach { cat ->
-                            val catCount = items.count { it.category.equals(cat, ignoreCase = true) }
+                        Spacer(Modifier.height(10.dp))
+                    }
+
+                    // Pill tabs only when inspecting a folder or browsing results
+                    if (isFolderView || items.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             PillTab(
-                                label = "$cat · $catCount",
-                                selected = selectedCategoryFilter.equals(cat, ignoreCase = true),
-                                onClick = { selectedCategoryFilter = cat },
+                                label = "All · ${items.size}",
+                                selected = selectedCategoryFilter == "All",
+                                onClick = { selectedCategoryFilter = "All" },
                             )
+                            ALL_CATEGORIES.forEach { cat ->
+                                val catCount = items.count { it.category.equals(cat, ignoreCase = true) }
+                                PillTab(
+                                    label = "$cat · $catCount",
+                                    selected = selectedCategoryFilter.equals(cat, ignoreCase = true),
+                                    onClick = { selectedCategoryFilter = cat },
+                                )
+                            }
                         }
                     }
                 }
@@ -313,67 +368,50 @@ fun DatedScreenshotsScreen(
                         }
                     }
                 } else {
-                    // Root view: Shows "No Screenshots Found" empty state IF library has 0 items
-                    if (items.isEmpty()) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(SnapTaskColors.Surface)
-                                    .border(1.dp, Color(0xFFF0EAE8), RoundedCornerShape(18.dp))
-                                    .padding(24.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = "No Screenshots Found",
-                                        style = RecordTitle.copy(fontSize = 16.sp),
-                                        color = SnapTaskColors.TextPrimary,
-                                    )
-                                    Text(
-                                        text = "Scan your device screenshots from Home to populate your folders.",
-                                        style = RecordMeta,
-                                        color = SnapTaskColors.TextSecondary,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
+                    // Clean 2-column 10-folder grid matching Web mobile Library UI
+                    val folderPairs = ALL_CATEGORIES.chunked(2)
+                    items(folderPairs) { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            pair.forEach { categoryName ->
+                                val catItems = items.filter { it.category.equals(categoryName, ignoreCase = true) }
+                                val totalMb = catItems.sumOf { it.size } / 1024.0 / 1024.0
+                                CategoryFolderGridCard(
+                                    category = categoryName,
+                                    count = catItems.size,
+                                    sizeMbFormatted = String.format(Locale.US, "%.2f MB", totalMb),
+                                    onClick = { selectedCategoryFilter = categoryName },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
 
-                    // Below the "No Screenshots Found" / overview:
-                    // DISPLAY ALL CATEGORIES INDIVIDUALLY AS FOLDERS
-                    item {
-                        Text(
-                            text = "Category Folders (${ALL_CATEGORIES.size})",
-                            style = SectionTitle,
-                            color = SnapTaskColors.TextPrimary,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        Text(
-                            text = "All defined categories appear as folders. Folders update dynamically when screenshots are categorized.",
-                            style = RecordMeta,
-                            color = SnapTaskColors.TextSecondary,
-                            modifier = Modifier.padding(bottom = 6.dp),
-                        )
-                    }
-
-                    items(ALL_CATEGORIES) { categoryName ->
-                        val catItems = items.filter { it.category.equals(categoryName, ignoreCase = true) }
-                        CategoryFolderCard(
-                            category = categoryName,
-                            count = catItems.size,
-                            sizeFormatted = if (catItems.isEmpty()) "Empty folder" else formatFileSize(catItems.sumOf { it.size }),
-                            previews = catItems.take(3),
-                            onClick = { selectedCategoryFilter = categoryName },
-                            onDelete = if (catItems.isNotEmpty()) {
-                                { onDeleteCategory(categoryName) }
-                            } else null,
-                        )
+                    if (query.isNotBlank() && filteredItems.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Matching Screenshots (${filteredItems.size})",
+                                style = SectionTitle,
+                                color = SnapTaskColors.TextPrimary,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                        items(filteredItems, key = { it.id }) { item ->
+                            val confPct = (item.confidence * 100).toInt()
+                            LibraryRecordRow(
+                                category = item.category,
+                                title = item.extractedTitle ?: item.displayName,
+                                meta = "${formatFileSize(item.size)} · $confPct% confidence",
+                                contentUri = item.contentUri,
+                                onClick = { onSelectRecord(item.id) },
+                                onDelete = { onDeleteRecord(item.id) },
+                            )
+                        }
                     }
                 }
 
@@ -498,105 +536,74 @@ private fun PillTab(
 }
 
 @Composable
-private fun CategoryFolderCard(
+private fun CategoryFolderGridCard(
     category: String,
     count: Int,
-    sizeFormatted: String,
-    previews: List<LocalScreenshotEntity>,
+    sizeMbFormatted: String,
     onClick: () -> Unit,
-    onDelete: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(18.dp)
+    val borderColor = if (count > 0) SnapTaskColors.GoldenBorder else SnapTaskColors.DarkCardBorder
+    val badgeBg = if (count > 0) SnapTaskColors.GoldenSoft else SnapTaskColors.DarkCardElevated
+    val badgeTextColor = if (count > 0) SnapTaskColors.GoldenYellow else SnapTaskColors.TextSecondary
+
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(shape)
-            .background(SnapTaskColors.WhiteCard)
-            .border(1.dp, Color(0xFFE5E7EB), shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, borderColor, shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
+            Image(
+                painter = painterResource(getCategoryIcon(category)),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(
+                    if (count > 0) SnapTaskColors.GoldenYellow else SnapTaskColors.TextMuted,
+                ),
+                modifier = Modifier.size(20.dp),
+            )
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(badgeBg)
+                    .border(
+                        1.dp,
+                        if (count > 0) SnapTaskColors.GoldenBorder else SnapTaskColors.DarkCardBorder,
+                        RoundedCornerShape(999.dp),
+                    )
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (count > 0) Color(0xFFFFF3D6) else Color(0xFFF3F4F6)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(getCategoryIcon(category)),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = category,
-                        style = RecordTitle.copy(fontWeight = FontWeight.Bold),
-                        color = SnapTaskColors.TextDark,
-                    )
-                    Text(
-                        text = if (count == 0) "Empty folder · 0 screenshots" else "$count screenshots · $sizeFormatted",
-                        style = RecordMeta,
-                        color = if (count > 0) SnapTaskColors.TextDarkSecondary else Color(0xFF9E9296),
-                    )
-                }
-            }
-
-            if (onDelete != null) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFF3F4F6))
-                        .clickable(role = Role.Button, onClick = onDelete),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_trash),
-                        contentDescription = "Delete $category",
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            } else {
-                Image(
-                    painter = painterResource(R.drawable.ic_chevron_right),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                Text(
+                    text = "$count",
+                    style = RecordMeta.copy(fontWeight = FontWeight.SemiBold),
+                    color = badgeTextColor,
                 )
             }
         }
 
-        // Preview images if available
-        if (previews.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                previews.forEach { item ->
-                    AsyncImage(
-                        model = item.contentUri,
-                        contentDescription = item.displayName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(width = 56.dp, height = 66.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFE5E7EB)),
-                    )
-                }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = category,
+                style = RecordTitle.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                color = SnapTaskColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = sizeMbFormatted,
+                style = RecordMeta.copy(fontSize = 11.sp),
+                color = SnapTaskColors.TextSecondary,
+            )
         }
     }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.snaptask.R
 import com.example.snaptask.data.local.LocalScreenshotEntity
+import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.components.BottomTab
 import com.example.snaptask.ui.components.DoodleBackground
 import com.example.snaptask.ui.components.SnapTaskBottomNavigation
@@ -296,6 +297,14 @@ private fun HomeAppBar() {
             text = "SnapTask",
             style = SnapTaskType.AppBarTitle,
             color = SnapTaskColors.GoldenYellow,
+        )
+        Spacer(Modifier.weight(1f))
+        AnimatedPocketDoll(
+            drawableRes = R.drawable.img_pocket_doll_mascot_small,
+            width = 24.dp,
+            height = 29.dp,
+            jumpHeightDp = 4.5f,
+            wanderWidthDp = 4.5f,
         )
     }
 }

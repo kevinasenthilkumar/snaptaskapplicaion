@@ -101,19 +101,19 @@ All responses follow the unified envelope:
         "id": 10,
         "local_media_id": "content://media/external/images/media/1042",
         "file_name": "snap_20261029_100000_a1b2c3d4.png",
-        "file_url": "http://localhost:8000/storage/uploads/snap_20261029_100000_a1b2c3d4.png",
+        "file_url": "http://localhost:8000/api/v1/screenshots/10/file",
         "file_size": 3145728,
         "file_size_formatted": "3.0 MB",
-        "category": "unclassified",
-        "status": "pending"
+        "category": "Tickets",
+        "status": "classified"
       }
     }
   }
   ```
+*Note: `POST /screenshots/upload` immediately invokes the Python AI pipeline (`model.joblib`) on upload, returning the 10-category prediction (`Tickets`, `Travel`, `Bills & Payments`, `Receipts & Orders`, `Shopping`, `Food & Recipes`, `Study & Notes`, `Chats & Social`, `Maps & Places`, `Other`). Direct `/storage/` HTTP URLs are blocked; binaries stream strictly via `GET /api/v1/screenshots/{id}/file` with Bearer JWT.*
 
-### 2.2 Trigger Screenshot Analysis
-* **Method**: `POST /screenshots/{id}/analyze`
-* **Success Response (200)**:
+### 2.2 Trigger Screenshot Analysis / Reclassification / Semantic Search
+* **Re-analyze:** `POST /screenshots/{id}/analyze`
   ```json
   {
     "success": true,
@@ -121,7 +121,7 @@ All responses follow the unified envelope:
     "data": {
       "screenshot": {
         "id": 10,
-        "category": "dated",
+        "category": "Tickets",
         "classification_confidence": 0.985,
         "extracted_title": "Jazz at the Garden",
         "extracted_date": "2026-10-16",
@@ -135,71 +135,25 @@ All responses follow the unified envelope:
     }
   }
   ```
+* **User Category Correction:** `POST /screenshots/{id}/correction` with `{ "category": "Travel" }` — updates `screenshots.category`, sets `user_corrected_category`, and records feedback into `user_corrections`.
+* **Semantic Vector Search (64-D LSA):** `GET /screenshots/search/semantic?query=concert+ticket`
+* **Duplicate Detection:** `GET /screenshots/duplicates` (returns `exact_duplicate_groups` and `near_duplicate_groups`).
 
 ---
 
-## 3. Library & Detail Endpoints
+## 3. Legacy Item & Tag Endpoints (Retained for Compatibility)
 
-### 3.1 Get Dated Screenshots
+> **Legacy Notice:** Active screenshot organization on both Android and Web queries `GET /api/v1/screenshots` grouped by the 10 canonical ML categories (`Tickets`, `Travel`, `Bills & Payments`, `Receipts & Orders`, `Shopping`, `Food & Recipes`, `Study & Notes`, `Chats & Social`, `Maps & Places`, `Other`). The `/dated-items` and `/non-dated-items` endpoints below remain active as legacy task/tag extensions linked via `screenshot_id`.
+
+### 3.1 Get Dated Items (Legacy)
 * **Method**: `GET /dated-items`
 * **Query Params**: `?sort=date_asc&timeframe=this_week&page=1&limit=20`
-* **Success Response (200)**:
-  ```json
-  {
-    "success": true,
-    "data": {
-      "items": [
-        {
-          "id": 1,
-          "screenshot_id": 1,
-          "title": "Jazz at the Garden",
-          "category": "ticket",
-          "event_date": "2026-10-16",
-          "event_time": "19:30:00",
-          "location": "The Garden",
-          "amount": 45.00,
-          "currency": "USD",
-          "priority": "high",
-          "status": "active",
-          "is_kept": false,
-          "image_url": "http://localhost:8000/storage/uploads/jazz_garden_ticket.png"
-        }
-      ],
-      "total": 42,
-      "page": 1,
-      "total_pages": 3
-    }
-  }
-  ```
+* **Response**: JSON array of `DatedItem` objects inside `data` (`image_url` points to `/api/v1/screenshots/{screenshot_id}/file`).
 
-### 3.2 Get Non-Dated Screenshots
+### 3.2 Get Non-Dated Items (Legacy)
 * **Method**: `GET /non-dated-items`
 * **Query Params**: `?sort=oldest&category=shopping&page=1&limit=20`
-* **Success Response (200)**:
-  ```json
-  {
-    "success": true,
-    "data": {
-      "items": [
-        {
-          "id": 1,
-          "screenshot_id": 2,
-          "title": "Arc table lamp",
-          "category": "shopping",
-          "content_text": "FORM & FIELD Arc table lamp $129.00 In stock",
-          "is_favorite": true,
-          "color_label": "#EDE7DE",
-          "is_kept": false,
-          "image_url": "http://localhost:8000/storage/uploads/arc_lamp_shopping.png",
-          "tags": [{ "id": 1, "name": "Wishlist", "color": "#721D38" }]
-        }
-      ],
-      "total": 86,
-      "page": 1,
-      "total_pages": 5
-    }
-  }
-  ```
+* **Response**: JSON array of `NonDatedItem` objects inside `data`.
 
 ---
 

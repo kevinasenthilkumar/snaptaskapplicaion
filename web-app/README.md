@@ -6,12 +6,11 @@ React + TypeScript + Vite web interface for **SnapTask** — an AI-assisted scre
 
 ## 1. Project Overview
 
-SnapTask turns unorganized screenshots into actionable tasks, structured vault references, and scheduled cleanup workflows:
+SnapTask turns unorganized screenshots into structured category folders, actionable reminders, and safe cleanup workflows:
+- **10-Category ML Organization:** Automatically classifies screenshots into **10 categories** (`Tickets`, `Travel`, `Bills & Payments`, `Receipts & Orders`, `Shopping`, `Food & Recipes`, `Study & Notes`, `Chats & Social`, `Maps & Places`, `Other`) using the trained `model.joblib` classifier (aligned identically with Android's `ALL_CATEGORIES` folders).
 - **Permission-Gated Scanning:** Never scans device files automatically after login or signup. Clicking **Scan My Screenshots** opens a browser file picker; cancelling explains why access is needed with a **Try Again** option.
 - **Safe Dismiss Flow:** Clicking **Dismiss** removes scanned items from SnapTask folders, categories, and temporary server copies while leaving original device files untouched.
-- **Two Organizing Paradigms:**
-  - **Dated Screenshots & Tasks:** Tickets, flights, bills, appointments, reservations, and deadlines sorted chronologically with reminders.
-  - **Non-Dated Vault:** Recipes, design inspiration, shopping ideas, articles, and receipts with favorites and custom tags.
+- **Legacy Extension Modules Retained:** Saved Notes & Tags (`non_dated_items`) and Cleanup Review (`cleanup_recommendations`) remain integrated cleanly without breaking backward-compatible endpoints.
 - **Safety-First Cleanup:** Protected **Keep** items are excluded from cleanup; trashed items move into a 30-day **Recently Deleted** recovery vault.
 - **Gamified Habit Loop:** **Daily Cleanup Challenge** (5-card Keep vs Trash sprint + Mind Spark puzzle) with a 60-day **Streak Calendar**.
 - **AI & Semantic Search Hub:** Direct integration with SnapTask's FastAPI ML classifier, date extractor, OCR pipeline, and 64-D LSA cosine-similarity vector retrieval.
@@ -119,10 +118,10 @@ Verified against `users` schema (`snaptask-backend/database/schema.sql`) and `Sn
 | Welcome / Login / Register / Logout | `WelcomeScreen`, `AuthScreens` | `WelcomePage`, `LoginPage`, `RegisterPage` | `/auth/*` |
 | Profile Edit & Password Change | `ProfileScreen` | `ProfileSetupPage`, `MyProfilePage` | `/auth/me`, `/auth/profile`, `/auth/change-password` |
 | Permission-Gated Scan & Dismiss | `GalleryPermissionScreen`, `AccessRecoveryScreen`, `ScreenshotScanningScreen` | `ScanPage` (explicit file picker + cancel recovery + Dismiss) | `/screenshots/upload`, `/screenshots`, `/trash/*` |
-| Home Dashboard | `HomeDashboardScreen` | `HomeDashboardPage` (KPIs, streak banner, charts, recent table, search) | `/dashboard`, `/dashboard/cleanup-insights`, `/screenshots/stats`, `/game/streak` |
-| Dated Library & Tasks | `DatedScreenshotsScreen` | `DatedLibraryPage` | `/dated-items`, `/screenshots` |
-| Non-Dated Vault & Tags | `NonDatedScreenshotsScreen` | `NonDatedLibraryPage` | `/non-dated-items`, `/non-dated-items/{id}/tags` |
-| Screenshot & Vault Details | `DatedDetailScreen`, `NonDatedDetailScreen` | `ScreenshotDetailPage`, `NonDatedDetailPage` | `/screenshots/{id}`, `/non-dated-items/{id}` |
+| Home Dashboard | `HomeDashboardScreen` | `HomeDashboardPage` (10-category folder previews, KPIs, streak banner, search) | `/dashboard`, `/screenshots`, `/screenshots/stats`, `/game/streak` |
+| Category Screenshot Library | `DatedScreenshotsScreen` (2-col folder UI) | `DatedLibraryPage` (10 ML category folders, reclassify & Dismiss) | `/screenshots`, `/screenshots/{id}/correction` |
+| Saved Notes & Tags *(Legacy)* | `NonDatedScreenshotsScreen` | `NonDatedLibraryPage` | `/non-dated-items`, `/non-dated-items/{id}/tags` |
+| Screenshot & Note Details | `DatedDetailScreen`, `NonDatedDetailScreen` | `ScreenshotDetailPage`, `NonDatedDetailPage` | `/screenshots/{id}`, `/screenshots/{id}/correction`, `/non-dated-items/{id}` |
 | Duplicate Inspector | `ScreenshotViewModel` groups | `DuplicatesPage` | `/screenshots/duplicates` |
 | Reminders & Notifications | `RemindersScreen`, `NotificationsScreen` | `RemindersPage`, `NotificationsPage` | `/reminders/*`, `/notifications/*` |
 | Cleanup Review & 30-Day Trash | `CleanupReviewScreen`, `RecentlyDeletedScreen` | `CleanupReviewPage`, `TrashPage` | `/cleanup/*`, `/trash/*` |

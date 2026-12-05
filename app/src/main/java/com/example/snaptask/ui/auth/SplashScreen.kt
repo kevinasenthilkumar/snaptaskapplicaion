@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.snaptask.R
+import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.theme.SnapTaskColors
 import com.example.snaptask.ui.theme.SnapTaskType
 import kotlinx.coroutines.delay
@@ -65,11 +66,13 @@ fun SplashScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.graphicsLayer { this.alpha = alpha },
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_scan_line),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
-                modifier = Modifier.size(52.dp),
+            AnimatedPocketDoll(
+                drawableRes = R.drawable.img_pocket_doll_mascot,
+                width = 88.dp,
+                height = 106.dp,
+                jumpHeightDp = 8f,
+                wanderWidthDp = 5f,
+                durationMs = 2000,
             )
             Text(
                 text = "SnapTask",

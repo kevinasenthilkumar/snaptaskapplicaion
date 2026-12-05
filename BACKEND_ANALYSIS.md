@@ -1,129 +1,89 @@
-# SnapTask — Backend & AI Architecture Analysis
+# SnapTask — System Architecture, Backend & AI Analysis
 
 ## 1. Executive Summary
 
-**SnapTask** is a native Android application built with Kotlin and Jetpack Compose. Its core value proposition is turning screenshots into structured, actionable items while systematically clearing screenshot clutter.
+**SnapTask** is a cross-platform AI screenshot organizer consisting of:
+- **Android Client (`app/`)**: Native Kotlin & Jetpack Compose application using Room (`local_screenshots`), Google ML Kit OCR, on-device keyword classification (`LocalClassifier`), Retrofit REST networking, and Coil.
+- **React Web Client (`web-app/`)**: React 19 + TypeScript + Vite SPA sharing the exact same PHP REST API and MySQL database (`snaptask_db`) as Android.
+- **PHP 8.2+ REST Backend (`snaptask-backend/`)**: Centralized API (`Routes -> Middleware -> Controller -> Service -> Repository -> PDO`), JWT authentication with `jti` revocation, authenticated media streaming (`/api/v1/screenshots/{id}/file`), and internal cURL proxy to the AI microservice.
+- **Python FastAPI AI Microservice (`snaptask-ai/`)**: Tesseract OCR, trained **scikit-learn 10-category ML classifier (`app/ml/model.joblib`)**, regex/`dateparser` entity extraction, template-grounded summarization, PII detection, perceptual `dHash` deduplication, and **64-D LSA (`TruncatedSVD`) semantic vector search**.
 
-Screenshots are separated into two distinct operational paradigms:
-1. **Dated Items**: Time-sensitive screenshots with explicit due dates or event dates (e.g., flight tickets, event passes, bills, medical reservations, appointment notices).
-2. **Non-Dated Items**: Knowledge and reference captures without hard calendar deadlines (e.g., recipes, design ideas, fashion/shopping wishlists, receipts, articles).
-
-The current Android client contains a complete, high-fidelity UI prototype across 23 screens, matching the designs in `design/snaptask prototype/`. Currently, the navigation state machine and screen views run on local mocked state. This document analyzes the data contracts, operational rules, and API endpoints necessary to back the entire UI experience with a scalable PHP 8.2+ REST backend, MySQL 8 database, and Python FastAPI AI microservice.
-
----
-
-## 2. Existing Android Architecture & Design Tokens
-
-### 2.1 UI Stack & Entry Point
-* **Entry Point**: `MainActivity.kt` initializes an edge-to-edge layout via `enableEdgeToEdge()` and embeds `SnapTaskApp()`.
-* **State Machine & Navigation**: `SnapTaskApp.kt` manages an explicit state enum `Screen` with `rememberSaveable { mutableStateOf(Screen.Welcome) }`. Android system back-presses are captured per screen using `BackHandler`.
-* **Bottom Navigation**: Tabs defined in `BottomTab` (`Home`, `Library`, `Reminders`, `Settings`).
-
-### 2.2 Design System Tokens (`snaptaskdesign.kt`)
-* **Color Palette**:
-  * Background Warm Cream: `#FAF6F0`
-  * Primary Burgundy: `#721D38`
-  * Text Primary (Dark Plum): `#2B2025`
-  * Text Secondary (Warm Muted): `#796B70`
-  * Surface White: `#FFFFFF`
-  * Accent Pill Background: `#F8EDF0`
-  * Accent Subtitle / Muted: `#E5B6C3`
-  * Dark Card / Ticket Background: `#3C1524`
-* **Typography**:
-  * `InterFamily` (`inter_regular.ttf`, `inter_semibold.ttf`)
-  * `Headline` (40sp / 34sp / 32sp / 28sp)
-  * `AppBarTitle` (18sp)
-  * `Body` (16sp / 14sp)
-  * `Caption` / `RecordMeta` (12sp / 11sp)
-  * `ButtonLabel` (15sp)
+### Architectural Shift: From Binary Dated/Non-Dated to Multi-Category Classification
+- **Previous Design (Outdated / Legacy):** Categorized screenshots into two broad buckets (`dated` vs `non_dated`) backed by separate tables (`dated_items`, `non_dated_items`).
+- **Current Classification System (Active):** Uses **10 canonical ML categories** tailored to real user screenshot types (encompassing **Tickets, Travel, Bills, Shopping, Food, Study** plus related classes):
+  1. `Tickets`
+  2. `Travel`
+  3. `Bills & Payments`
+  4. `Receipts & Orders`
+  5. `Shopping`
+  6. `Food & Recipes`
+  7. `Study & Notes`
+  8. `Chats & Social`
+  9. `Maps & Places`
+  10. `Other`
 
 ---
 
-## 3. Screen-by-Screen Data & API Requirements Analysis
+## 2. Current Design System & UX Workflow
 
-| # | Screen Name | Kotlin Source File | UI Purpose & Features | Data Needed from Backend / Client | API Endpoints Required |
-|---|-------------|--------------------|-----------------------|------------------------------------|------------------------|
-| 1 | **Welcome** | `ui/welcome/welcomescreen.kt` | Splash & value proposition | Static assets, auth state check | `GET /auth/me` |
-| 2 | **Onboarding** | `ui/onboarding/onboardingscreen.kt` | Feature introduction | Feature flags, introductory copy | `GET /settings` |
-| 3 | **How Dated Works** | `ui/howdated/howdatedscreen.kt` | Explains 1-day deletion & notification rule for tickets/events | Explanation copy & rule definitions | `GET /settings/cleanup-rules` |
-| 4 | **Non-Dated Guide** | `ui/nondated/nondatedscreen.kt` | Explains 7-day deletion & 6-day notification rule for ideas/recipes | Explanation copy & rule definitions | `GET /settings/cleanup-rules` |
-| 5 | **Gallery Permission** | `ui/permission/gallerypermissionscreen.kt` | Android photo access request | Permission state sync | `PUT /settings/privacy` |
-| 6 | **Access Recovery** | `ui/recovery/AccessRecoveryScreen.kt` | Fallback if gallery permission is denied | Permission status & fallback guides | `GET /settings/privacy` |
-| 7 | **Screenshot Scanning** | `ui/scanning/ScreenshotScanningScreen.kt` | Progress visualization of screenshot ingestion & OCR | Real-time scan progress, total files scanned, extracted items preview | `POST /screenshots/upload`<br>`POST /screenshots/bulk-analyze`<br>`POST /ai/analyze-screenshot` |
-| 8 | **Home Dashboard** | `ui/home/HomeDashboardScreen.kt` | Main hub: cleanable space, actionable items, dated/non-dated counts, upcoming items, search bar | Total stats, cleanable count & MB, upcoming reminders, recent items breakdown | `GET /dashboard`<br>`GET /dashboard/summary`<br>`GET /screenshots/search` |
-| 9 | **Dated Screenshots** | `ui/library/DatedScreenshotsScreen.kt` | Chronological list of time-sensitive screenshots sorted by event date with filter chips (Tickets, Travel, Bookings) | List of dated screenshots, filter tags, pagination, search query | `GET /dated-items`<br>`GET /dated-items/this-week`<br>`GET /dated-items/upcoming` |
-| 10 | **Non-Dated Screenshots** | `ui/library/NonDatedScreenshotsScreen.kt` | List of reference screenshots sorted by saved date with chips (Shopping, Recipes, Receipts) | List of non-dated screenshots, tag filters, sorting (oldest first) | `GET /non-dated-items`<br>`GET /non-dated-items/search` |
-| 11 | **Dated Detail** | `ui/detail/DatedDetailScreen.kt` | Detail card: detected event date/time, notify date, auto-delete date, "Keep this" & "Take Action" | Item details, OCR text, notification schedule, retention status, image URI | `GET /dated-items/{id}`<br>`PUT /dated-items/{id}`<br>`POST /dated-items/{id}/complete` |
-| 12 | **Non-Dated Detail** | `ui/detail/NonDatedDetailScreen.kt` | Detail card: saved date, notify date, auto-delete date, category picker, "Keep this" & "Take Action" | Item details, content text, tags, favorite toggle, image URI | `GET /non-dated-items/{id}`<br>`PUT /non-dated-items/{id}`<br>`POST /non-dated-items/{id}/favorite` |
-| 13 | **Reminders** | `ui/reminders/RemindersScreen.kt` | Filterable reminders (All, Overdue, Today, This week, Upcoming) | Grouped reminders with status, deadline, action targets | `GET /reminders`<br>`POST /reminders/{id}/snooze`<br>`POST /reminders/{id}/complete` |
-| 14 | **Notifications** | `ui/notifications/NotificationsScreen.kt` | Notification log (e.g. "Two screenshots expire tomorrow", space alerts) | Unread count, notification items, read status updates | `GET /notifications`<br>`POST /notifications/{id}/read`<br>`POST /notifications/read-all` |
-| 15 | **Cleanup Review** | `ui/cleanup/CleanupReviewScreen.kt` | Selectable list of screenshots eligible for cleanup (grouped by dated & non-dated) | Cleanable list, item size (MB), reason for deletion, total reclaimable size | `GET /cleanup/recommendations`<br>`POST /cleanup/review` |
-| 16 | **Delete Confirmation** | `ui/cleanup/DeleteConfirmationScreen.kt` | Confirmation modal ("Delete X screenshots?", mentions 30-day recovery) | Confirmation payload, list of selected screenshot IDs | `POST /cleanup/confirm` |
-| 17 | **Cleanup In Progress** | `ui/cleanup/CleanupInProgressScreen.kt` | Processing animation while moving files to trash | Async cleanup job status or immediate response | `GET /cleanup/jobs/{id}` |
-| 18 | **Cleanup Success** | `ui/cleanup/CleanupSuccessScreen.kt` | Reclaimed MB confirmation, link to Recently Deleted | Summary of completed job (deleted count, MB freed) | `GET /cleanup/history` |
-| 19 | **Recently Deleted** | `ui/recentlydeleted/RecentlyDeletedScreen.kt` | Trash bin with 30-day retention indicator, "Restore all" and "Delete forever" actions | List of trashed items with remaining days, restore/permanent delete endpoints | `GET /trash`<br>`POST /trash/restore-all`<br>`POST /trash/{id}/restore`<br>`DELETE /trash/{id}`<br>`POST /trash/empty` |
-| 20 | **Settings** | `ui/settings/SettingsScreen.kt` | Notification switches (Cleanup reminders, Cleanup summaries), navigation to sub-settings | User settings preferences | `GET /settings`<br>`PUT /settings` |
-| 21 | **Automation Settings** | `ui/settings/AutomationSettingsScreen.kt` | Cleanup mode: Daily automation (09:00) vs Never run automatically (Manual) | Automation mode, scheduled time, consent flags | `GET /settings/automation`<br>`PUT /settings/automation` |
-| 22 | **Cleanup Rules** | `ui/settings/CleanupRulesScreen.kt` | Displays dated rules (1-day post-event), non-dated rules (7-day post-save), "Protect kept screenshots" toggle | Retention rules configuration, protection toggles | `GET /settings/cleanup-rules`<br>`PUT /settings/cleanup-rules/{id}` |
-| 23 | **Permissions & Privacy** | `ui/settings/PermissionsPrivacyScreen.kt` | Toggles for "AI organization" (OCR/categorization) and "Share anonymous analytics" | Privacy preferences & permission tracking | `GET /settings/privacy`<br>`PUT /settings/privacy` |
+- **Color Tokens (`snaptaskdesign.kt` / `web-app/src/index.css`):** Deep Midnight Navy (`#0B0D14`), Elevated Cards (`#151924` / `#1B202E`), Subtle Rim Borders (`#232A3B`), GoldenYellow Accent (`#FAB818`), Amber (`#FF941A`), Crisp White (`#FFFFFF`), Muted Slate (`#9AA3B5`).
+- **Permission-Gated Scanning (Android & Web):**
+  - After signup or login, neither Android nor Web automatically scans device photos.
+  - Only when the user clicks **"Scan My Screenshots"** does Android request runtime media permissions (`READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE`) or Web open the explicit `<input type="file">` picker.
+  - Denied/cancelled permissions trigger an explanation screen/banner with a **"Try Again"** control.
+- **Safe Dismiss Workflow:**
+  - Clicking **"Dismiss"** removes scanned copies from SnapTask category folders, local Room DB, image caches, and temporary backend storage while keeping all original device gallery photos untouched.
 
 ---
 
-## 4. Business Logic & Domain Rules Extracted from UI
+## 3. Active Classification & Data-Flow Workflow
 
-1. **Classification Pipeline**:
-   * A screenshot uploaded by the Android client is processed through OCR and a classifier.
-   * If recognized as an event, ticket, reservation, bill, or appointment with a discernible calendar date $\rightarrow$ categorized as `dated`.
-   * If recognized as a recipe, article, product/fashion shopping item, or general idea $\rightarrow$ categorized as `non_dated`.
-   * If ambiguous or text-sparse $\rightarrow$ categorized as `unclassified` for manual review.
-
-2. **Retention & Notification Engine**:
-   * **Dated items rule**: Scheduled for deletion **1 day after** the detected `event_date`. A notification reminder is triggered **on the event date** (1 day before deletion).
-   * **Non-dated items rule**: Scheduled for deletion **7 days after** `captured_at` / `uploaded_at`. A notification reminder is triggered **on day 6** (1 day before deletion).
-   * **Kept Protection (`is_kept`)**: Any screenshot or item where the user selects "Keep this" is flagged with `is_kept = 1` and MUST be excluded from cleanup recommendations and automated deletions.
-
-3. **Automation Modes**:
-   * `manual` (Default): Never delete automatically. Requires user to review eligible items and confirm "Take Action".
-   * `daily`: Runs automated scans and flags items at a specified daily time (e.g. `09:00`).
-
-4. **Trash & Recovery Lifecycle**:
-   * Moving an item to cleanup does not permanently destroy it immediately; it moves to `trash_items` with a `deleted_at` timestamp.
-   * Items remain in the recovery safety net for **30 days**.
-   * Within 30 days, users can single-restore, bulk-restore (`restore-all`), or permanently purge (`delete forever` / `empty`).
-
----
-
-## 5. System Architecture Blueprint
-
-```
- ┌────────────────────────────────────────────────────────┐
- │            Android Client (Jetpack Compose)            │
- │   UI Layer  ──>  ViewModel  ──>  Domain / Repository   │
- └───────────────────────────┬────────────────────────────┘
-                             │ HTTPS / REST (JSON)
-                             ▼
- ┌────────────────────────────────────────────────────────┐
- │           SnapTask PHP Backend (PHP 8.2+ REST)         │
- │  Routes ➔ Middleware ➔ Controller ➔ Service ➔ Repo     │
- └─────────────┬────────────────────────────┬─────────────┘
-               │ Internal HTTP (curl)       │ PDO / SQL
-               ▼                            ▼
- ┌───────────────────────────┐  ┌─────────────────────────┐
- │   Python AI Microservice  │  │   MySQL 8.0 Database    │
- │   FastAPI + Tesseract OCR │  │  (InnoDB, utf8mb4,     │
- │   + NLP / Heuristics      │  │   Normalized Relational)│
- └───────────────────────────┘  └─────────────────────────┘
+```text
+Android Device                                   Web Browser
+  │ 1. User taps "Scan My Screenshots"             │ 1. User clicks "Scan My Screenshots"
+  │ 2. MediaStore query -> ML Kit OCR              │ 2. Selects PNG/JPEG/WebP files
+  │ 3. LocalClassifier (10 categories fallback)    │
+  └──────────────────────┬─────────────────────────┴──────────────────────┐
+                         │ Multipart POST /api/v1/screenshots/upload       │
+                         │ (+ Authorization: Bearer JWT)                   │
+                         ▼
+         SnapTask PHP REST Backend (:8000 / ScreenshotService::upload)
+           ├─ Saves image privately under storage/uploads/ (HTTP /storage/ blocked)
+           ├─ Computes SHA-256 + perceptual hash, creates screenshots row
+           └─ Calls Python AI Service (POST /api/v1/ai/analyze + X-API-Key)
+                         │
+                         ▼
+         SnapTask Python FastAPI AI (:8001 / app/api/routes_ai.py)
+           ├─ ImageService: RGB conversion, max 2048px resize, SHA-256 & dHash
+           ├─ OcrService: Tesseract OCR (+ heuristic fallback)
+           ├─ ClassificationService: TF-IDF (1,2-gram) + CalibratedClassifierCV
+           │  (loads app/ml/model.joblib -> top of 10 categories + alternatives)
+           ├─ DateExtractionService + InformationExtractionService: dates, amounts, venues
+           ├─ PrivacyService: sensitive PII flagging
+           ├─ SummaryService: verified bullet summary (non-generative)
+           └─ SearchService: 64-D TF-IDF + TruncatedSVD LSA vector embedding
+                         │
+                         ▼
+         PHP persists in MySQL (`snaptask_db`):
+           ├─ `screenshots.category` = classified label (e.g., "Tickets", "Travel")
+           ├─ `screenshots.ocr_text`, `extracted_*`, `confidence`, `alternatives_json`
+           ├─ `screenshot_embeddings.vector_json` (64-D vector)
+           └─ `notifications` + JSON response -> updates Android Room & Web UI folders
 ```
 
----
-
-## 6. Identified Technical Gaps to Resolve
-
-1. **State Persistence**: Currently, in-memory Compose `rememberSaveable` variables reset on process recreation. The backend will provide authoritative state across devices and sessions.
-2. **File & Media Handling**: Media paths on device must be linked with server-side media assets (`local_media_id` $\leftrightarrow$ `file_path`).
-3. **OCR & Entity Extraction**: The app requires automated extraction of date, time, title, location, and amount from unstructured image text.
-4. **Perceptual Hashing / Deduplication**: Duplicate screenshots need detection to recommend cleanup without manual scrutiny.
+### Local vs Remote Execution Summary
+- **Android Client:** **Hybrid (Local + Remote)** — Performs initial fast on-device OCR (**Google ML Kit Text Recognition** via `LocalOcrProcessor.kt`) and keyword classification (`LocalClassifier.kt`), then immediately uploads to PHP (`uploadAndAnalyze()`), overwriting the local Room entry with the authoritative Python ML result from `model.joblib`.
+- **Web Client:** **100% Remote** — Uploads images to `POST /api/v1/screenshots/upload`, where PHP invokes FastAPI (`model.joblib`).
+- **Reclassification Feedback:** Updating a screenshot's folder via `POST /api/v1/screenshots/{id}/correction` updates `screenshots.category`, sets `user_corrected_category`, and inserts a training row in `user_corrections`.
 
 ---
-*Analysis completed for Phase 1. Ready for Implementation Plan.*
 
+## 4. Legacy vs Active Components Audit
+
+1. **Active Multi-Category Tables & Endpoints:**
+   - MySQL `screenshots` (`category VARCHAR(64)`), `screenshot_embeddings`, `user_corrections`, `trash_items`, `reminders`, `notifications`, `game_sessions`, `user_streaks`, `user_settings`.
+   - API endpoints: `/api/v1/screenshots/*` (`/upload`, `/`, `/{id}`, `/{id}/file`, `/{id}/analyze`, `/{id}/correction`, `/search`, `/search/semantic`, `/duplicates`, `/stats`).
+2. **Legacy Dated / Non-Dated Artifacts Retained for Compatibility:**
+   - Tables `dated_items`, `non_dated_items`, `dated_item_tags`, `item_tags` and endpoints `/api/v1/dated-items/*`, `/api/v1/non-dated-items/*` still exist in `schema.sql` and `routes/api.php`.
+   - Legacy repository queries in `DashboardRepository::getSummary()` (`category = "dated"` / `"non_dated"`) and `CleanupRepository::getEligibleScreenshots()` (`category = 'dated'` / `'non_dated'`), plus `ScreenshotValidator::validateUpdate()` (`in:dated,non_dated,unclassified`) and `snaptask-ai/app/services/cleanup_service.py` (`category == "dated"` / `"non_dated"`), still expect old binary category labels even though `ScreenshotService::analyze()` writes the 10 ML category names.
+   - An older duplicate `snaptaskBackend/` directory exists in the workspace alongside active `snaptask-backend/` and `snaptask-ai/` and does not contain `app/ml/model.joblib`.

@@ -29,7 +29,7 @@ import {
 import { useToast } from '@/hooks/useToast'
 import { normalizeApiError, reminderService, screenshotService } from '@/services'
 import type { Screenshot } from '@/types/api'
-import { ROUTES } from '@/utilities/navigation'
+import { ROUTES, SCREENSHOT_CATEGORIES } from '@/utilities/navigation'
 
 export function ScreenshotDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -45,7 +45,7 @@ export function ScreenshotDetailPage() {
   )
 
   const [editTitle, setEditTitle] = useState('')
-  const [editCategory, setEditCategory] = useState<'dated' | 'non_dated' | 'unclassified'>('dated')
+  const [editCategory, setEditCategory] = useState<string>('Other')
   const [editDate, setEditDate] = useState('')
   const [saving, setSaving] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
@@ -67,10 +67,11 @@ export function ScreenshotDetailPage() {
         if (!active) return
         setShot(item)
         setEditTitle(item.extracted_title || item.file_name || '')
-        const normalizedCat =
-          item.category === 'dated' || item.category === 'non_dated' || item.category === 'unclassified'
-            ? item.category
-            : 'dated'
+        const normalizedCat = SCREENSHOT_CATEGORIES.includes(
+          item.category as (typeof SCREENSHOT_CATEGORIES)[number]
+        )
+          ? item.category
+          : 'Other'
         setEditCategory(normalizedCat)
         setEditDate(item.extracted_date || '')
         setRemTitle(item.extracted_title || item.file_name || 'Screenshot reminder')
@@ -110,13 +111,15 @@ export function ScreenshotDetailPage() {
     if (!shot) return
     setSaving(true)
     try {
-      const updated = await screenshotService.update(shot.id, {
+      let updated = await screenshotService.update(shot.id, {
         extracted_title: editTitle.trim() || undefined,
-        category: editCategory,
         extracted_date: editDate || undefined,
       })
+      if (editCategory && editCategory !== shot.category) {
+        updated = await screenshotService.correctCategory(shot.id, editCategory)
+      }
       setShot(updated)
-      showToast({ tone: 'success', title: 'Screenshot details saved' })
+      showToast({ tone: 'success', title: 'Classification & metadata saved' })
     } catch (error) {
       showToast({
         tone: 'error',
@@ -305,16 +308,13 @@ export function ScreenshotDetailPage() {
               />
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select
-                  label="Bucket Classification"
+                  label="AI Category Folder"
                   value={editCategory}
-                  onChange={(e) =>
-                    setEditCategory(e.target.value as 'dated' | 'non_dated' | 'unclassified')
-                  }
-                  options={[
-                    { label: 'Dated (Events / Bills / Tickets)', value: 'dated' },
-                    { label: 'Non-Dated (Reference / Recipes)', value: 'non_dated' },
-                    { label: 'Unclassified', value: 'unclassified' },
-                  ]}
+                  onChange={(e) => setEditCategory(e.target.value)}
+                  options={SCREENSHOT_CATEGORIES.map((cat) => ({
+                    label: cat,
+                    value: cat,
+                  }))}
                 />
                 <Input
                   label="Extracted Date"

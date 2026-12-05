@@ -9,11 +9,11 @@ import { ROUTES } from '@/utilities/navigation'
 const ONBOARDING_STEPS = [
   {
     eyebrow: '01 · AI Sorting',
-    title: 'Dated vs. Non-Dated, sorted automatically.',
+    title: '10 smart categories, sorted automatically.',
     description:
-      'Tickets, bills, and deadlines go straight into Dated Screenshots with reminders. Recipes, notes, and shopping ideas stay neatly in your Non-Dated Vault.',
+      'Tickets, travel passes, bills, receipts, shopping, recipes, study notes, chats, and maps are classified automatically by SnapTask AI.',
     icon: CalendarClock,
-    note: 'You can override any AI category in one click — and SnapTask learns from your corrections.',
+    note: 'You can move any screenshot between folders anytime — and SnapTask learns from your corrections.',
   },
   {
     eyebrow: '02 · Keep & Protect',

@@ -136,13 +136,23 @@ snaptask-ai/
 │   │   └── security.py                 # API Key authentication header verification
 │   ├── models/
 │   │   └── schemas.py                  # Pydantic request & response DTO schemas
+│   ├── ml/
+│   │   ├── dataset.py                  # Curated training & held-out evaluation samples (10 categories)
+│   │   ├── train.py                    # Trains & saves calibrated TF-IDF + LogisticRegression model
+│   │   └── model.joblib                # Saved scikit-learn classification model (796 KB)
 │   ├── services/
-│   │   ├── image_service.py            # Image preprocessing, RGB conversion, perceptual hashing
-│   │   ├── ocr_service.py              # Tesseract OCR engine with fallback handling
-│   │   ├── classification_service.py   # Hybrid rule + keyword + heuristic classifier
+│   │   ├── image_service.py            # Image preprocessing, RGB conversion, SHA-256 & perceptual dHash
+│   │   ├── ocr_service.py              # Tesseract OCR engine with heuristic fallback handling
+│   │   ├── classification_service.py   # Loads model.joblib for 10-category ML classification + confidence
 │   │   ├── date_extraction_service.py  # Regex + dateparser extraction for events & deadlines
-│   │   ├── task_extraction_service.py  # Entity & intent extraction (title, cost, venue, actions)
-│   │   └── cleanup_service.py          # Eligibility rules, duplication check & risk evaluation
+│   │   ├── information_extraction_service.py # Category-specific entities (title, amount, venue, route)
+│   │   ├── summary_service.py          # Entity-grounded bullet summary generator
+│   │   ├── privacy_service.py          # Sensitive PII type & risk detector
+│   │   ├── reminder_suggestion_service.py # Smart reminder timing heuristic
+│   │   ├── search_service.py           # 64-D TF-IDF + TruncatedSVD LSA semantic vector search
+│   │   ├── puzzle_generation_service.py # Visual puzzle generator for Daily Challenge
+│   │   ├── question_generation_service.py # Trivia question generator for Daily Challenge
+│   │   └── cleanup_service.py          # Duplicate & legacy retention evaluation
 │   └── utils/
 │       └── text_utils.py               # Text cleaning, normalization, currency parsing
 ├── tests/
@@ -405,35 +415,21 @@ erDiagram
 | **DELETE** | `/api/v1/settings/cleanup-rules/{id}` | Yes | — | Deletion confirmation | `CleanupRulesScreen` |
 | **GET** | `/api/v1/settings/privacy` | Yes | — | AI organization & analytics consent | `PermissionsPrivacyScreen` |
 | **PUT** | `/api/v1/settings/privacy` | Yes | `{ ai_organization, share_analytics }` | Updated privacy flags | `PermissionsPrivacyScreen` |
-| **POST** | `/api/v1/screenshots/upload` | Yes | Multipart: `file`, `local_media_id`, `captured_at` | Screenshot record & initial status | `ScreenshotScanningScreen` |
-| **GET** | `/api/v1/screenshots` | Yes | `?category=&status=&page=&limit=` | Paginated screenshot list | Library screens |
+| **POST** | `/api/v1/screenshots/upload` | Yes | Multipart: `file`, `local_media_id`, `captured_at` | Uploaded screenshot + immediate 10-category AI analysis | `ScreenshotScanningScreen` / Web `ScanPage` |
+| **GET** | `/api/v1/screenshots` | Yes | `?category=&status=&is_kept=&page=&limit=` | Paginated screenshot list | Library & Dashboard |
 | **GET** | `/api/v1/screenshots/{id}` | Yes | — | Full screenshot & classification entity | Detail screens |
-| **PUT** | `/api/v1/screenshots/{id}` | Yes | `{ is_kept, category, extracted_title }` | Updated screenshot record | Detail screens |
-| **DELETE** | `/api/v1/screenshots/{id}` | Yes | — | Move to trash confirmation | Detail / Cleanup screens |
-| **POST** | `/api/v1/screenshots/{id}/analyze` | Yes | — | Trigger OCR & AI classification | `ScreenshotScanningScreen` |
-| **POST** | `/api/v1/screenshots/bulk-analyze` | Yes | `{ screenshot_ids: [...] }` | Batch analysis progress & summary | `ScreenshotScanningScreen` |
-| **GET** | `/api/v1/screenshots/search` | Yes | `?query=jazz&from_date=&to_date=` | Search results list | Home & Library search fields |
-| **GET** | `/api/v1/screenshots/stats` | Yes | — | Counts by category, total size (MB) | `HomeDashboardScreen` |
-| **GET** | `/api/v1/dated-items` | Yes | `?category=&status=&sort=date_asc` | List of dated screenshots & metadata | `DatedScreenshotsScreen` |
-| **GET** | `/api/v1/dated-items/{id}` | Yes | — | Full dated item detail | `DatedDetailScreen` |
-| **POST** | `/api/v1/dated-items` | Yes | `{ screenshot_id, title, event_date, ... }` | Created dated item | Manual add / AI create |
-| **PUT** | `/api/v1/dated-items/{id}` | Yes | Editable fields (title, date, priority) | Updated dated item | `DatedDetailScreen` |
-| **DELETE** | `/api/v1/dated-items/{id}` | Yes | — | Deletion confirmation | `DatedDetailScreen` |
-| **GET** | `/api/v1/dated-items/overdue` | Yes | — | Overdue items list | `RemindersScreen` |
-| **GET** | `/api/v1/dated-items/this-week` | Yes | — | Items occurring this week | `DatedScreenshotsScreen` |
-| **GET** | `/api/v1/dated-items/upcoming` | Yes | — | Future dated items | `DatedScreenshotsScreen` |
-| **POST** | `/api/v1/dated-items/{id}/complete`| Yes | — | Status marked completed | `DatedDetailScreen` |
-| **POST** | `/api/v1/dated-items/{id}/snooze` | Yes | `{ snooze_until }` | Snoozed confirmation | `RemindersScreen` |
-| **GET** | `/api/v1/non-dated-items` | Yes | `?category=&sort=oldest` | Non-dated list | `NonDatedScreenshotsScreen` |
-| **GET** | `/api/v1/non-dated-items/{id}` | Yes | — | Full non-dated item detail | `NonDatedDetailScreen` |
-| **POST** | `/api/v1/non-dated-items` | Yes | `{ screenshot_id, title, content_text }` | Created non-dated item | Manual add / AI create |
-| **PUT** | `/api/v1/non-dated-items/{id}` | Yes | Editable fields (category, title) | Updated item | `NonDatedDetailScreen` |
-| **DELETE** | `/api/v1/non-dated-items/{id}` | Yes | — | Deletion confirmation | `NonDatedDetailScreen` |
-| **GET** | `/api/v1/non-dated-items/search` | Yes | `?query=pasta` | Search results | `NonDatedScreenshotsScreen` |
-| **POST** | `/api/v1/non-dated-items/{id}/favorite` | Yes | — | Item marked favorite | `NonDatedDetailScreen` |
-| **DELETE** | `/api/v1/non-dated-items/{id}/favorite` | Yes | — | Favorite removed | `NonDatedDetailScreen` |
-| **POST** | `/api/v1/non-dated-items/{id}/tags` | Yes | `{ tag_name }` | Added tag object | `NonDatedDetailScreen` |
-| **DELETE** | `/api/v1/non-dated-items/{id}/tags/{tagId}` | Yes | — | Removed tag confirmation | `NonDatedDetailScreen` |
+| **GET** | `/api/v1/screenshots/{id}/file` | Yes | — | Authenticated binary image stream (replaces blocked `/storage/`) | All clients |
+| **PUT** | `/api/v1/screenshots/{id}` | Yes | `{ is_kept, category, extracted_title, ... }` | Updated screenshot record *(legacy `validateUpdate` restricts category enum)* | Detail screens |
+| **POST** | `/api/v1/screenshots/{id}/correction` | Yes | `{ category }` | Updates to any of the 10 categories & logs `user_corrections` | Detail / Library / AI Hub |
+| **DELETE** | `/api/v1/screenshots/{id}` | Yes | — | Move to 30-day trash (used by Cleanup & Dismiss) | Detail / Cleanup / Dismiss |
+| **POST** | `/api/v1/screenshots/{id}/analyze` | Yes | — | Trigger OCR, 10-category ML classification & 64-D embedding | Detail / Scanning |
+| **POST** | `/api/v1/screenshots/bulk-analyze` | Yes | `{ screenshot_ids: [...] }` | Batch analysis summary | Scanning |
+| **GET** | `/api/v1/screenshots/search` | Yes | `?query=` | SQL keyword search across OCR/title/category | Home & Library search |
+| **GET** | `/api/v1/screenshots/search/semantic` | Yes | `?query=` | Cosine-similarity semantic vector search via `screenshot_embeddings` | Android & Web AI Hub |
+| **GET** | `/api/v1/screenshots/duplicates` | Yes | — | Exact SHA-256 and perceptual near-duplicate clusters | `DuplicatesPage` |
+| **GET** | `/api/v1/screenshots/stats` | Yes | — | Grouped counts per ML category, kept count, total MB | `HomeDashboard` |
+| **GET/POST/PUT/DELETE** | `/api/v1/dated-items*` | Yes | Query filters / item payload | *(Legacy)* Time-sensitive item sub-records | Legacy task views |
+| **GET/POST/PUT/DELETE** | `/api/v1/non-dated-items*` | Yes | Query filters / item payload | *(Legacy)* Non-dated vault & tag sub-records | Legacy vault views |
 | **GET** | `/api/v1/reminders` | Yes | `?filter=all\|overdue\|today\|this_week` | Filtered list of reminders | `RemindersScreen` |
 | **GET** | `/api/v1/reminders/{id}` | Yes | — | Single reminder detail | `RemindersScreen` |
 | **POST** | `/api/v1/reminders` | Yes | `{ dated_item_id, trigger_at, note }` | Created reminder | `RemindersScreen` |
@@ -495,21 +491,21 @@ Raw Image Upload
 └─────────────┬─────────────┘
               ▼
 ┌───────────────────────────┐
-│ 4. Hybrid Classifier      │  ➔ Rules + keyword density:
-│    (Dated vs Non-Dated)   │    • Dated: ticket, gate, boarding, seat, admit, invoice, due, booking, dr.
-│                           │    • Non-Dated: recipe, ingredients, tsp, cup, cart, price, checkout, save
+│ 4. Calibrated ML          │  ➔ TF-IDF (1,2-gram) + CalibratedClassifierCV (`model.joblib`):
+│    Classifier (10 Classes)│    • Core & Extended Categories: Tickets, Travel, Bills & Payments,
+│                           │      Receipts & Orders, Shopping, Food & Recipes, Study & Notes,
+│                           │      Chats & Social, Maps & Places, Other
 └─────────────┬─────────────┘
               ▼
 ┌───────────────────────────┐
-│ 5. Task & Action Extractor│  ➔ Identifies prominent heading as title, action deadline,
-│                           │    and suggested reminder trigger (e.g. 1 day prior)
+│ 5. Entity, Summary,       │  ➔ Template bullet summary, PII check (`PrivacyService`),
+│    Privacy & LSA Vector   │    suggested reminder, and 64-D TruncatedSVD embedding saved to MySQL
 └─────────────┬─────────────┘
               ▼
 ┌───────────────────────────┐
-│ 6. Cleanup Recommender    │  ➔ Computes risk score:
-│                           │    • Duplicate hash found? ➔ High recommendation, low risk
-│                           │    • Past event date? ➔ Eligible for review
-│                           │    • Kept flag active? ➔ Zero risk, never recommend deletion
+│ 6. Cleanup & Deduplication│  ➔ Computes duplicate & retention recommendations:
+│                           │    • Duplicate SHA-256 / dHash <= 10? ➔ Flagged in /duplicates
+│                           │    • Kept flag active? ➔ Protected from cleanup
 └───────────────────────────┘
 ```
 

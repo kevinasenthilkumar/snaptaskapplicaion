@@ -55,13 +55,14 @@ import type {
   Screenshot,
   ScreenshotStats,
 } from '@/types/api'
-import { dismissAllSnapTaskScreenshots } from '@/utilities/libraryDismiss'
-import { ROUTES } from '@/utilities/navigation'
+import { dismissAllSnapTaskScreenshots, listAllUserScreenshots } from '@/utilities/libraryDismiss'
+import { ROUTES, SCREENSHOT_CATEGORIES } from '@/utilities/navigation'
 
 interface DashboardBundle {
   dashboard: DashboardPayload
   insights: CleanupInsights
   stats: ScreenshotStats
+  screenshots: Screenshot[]
   streak: GameStreak
   upcomingReminders: Reminder[]
   unreadNotifications: number
@@ -91,11 +92,12 @@ function formatTodayHeader(): string {
 }
 
 async function fetchAllDashboardData(): Promise<DashboardBundle> {
-  const [dashboard, insights, stats, streak, remindersRes, unreadNotifications] =
+  const [dashboard, insights, stats, screenshots, streak, remindersRes, unreadNotifications] =
     await Promise.all([
       dashboardService.getDashboard(),
       dashboardService.getCleanupInsights(),
       screenshotService.getStats(),
+      listAllUserScreenshots(),
       gameService.getStreak(),
       reminderService.list('upcoming', 5),
       notificationService.getUnreadCount(),
@@ -105,6 +107,7 @@ async function fetchAllDashboardData(): Promise<DashboardBundle> {
     dashboard,
     insights,
     stats,
+    screenshots,
     streak,
     upcomingReminders: remindersRes.reminders,
     unreadNotifications,
@@ -222,27 +225,36 @@ export function HomeDashboardPage() {
     }
   }
 
+  const categoryFolders = useMemo(() => {
+    if (!bundle) return []
+    const groups = new Map<string, Screenshot[]>()
+    for (const shot of bundle.screenshots) {
+      const cat = shot.category || 'Other'
+      const list = groups.get(cat) ?? []
+      list.push(shot)
+      groups.set(cat, list)
+    }
+    return Array.from(groups.entries())
+      .map(([name, items]) => ({
+        name,
+        count: items.length,
+        totalMb: items.reduce((acc, s) => acc + s.file_size, 0) / 1024 / 1024,
+        previews: items.slice(0, 3),
+      }))
+      .sort((a, b) => b.count - a.count)
+  }, [bundle])
+
   const categoryChartEntries = useMemo(() => {
     if (!bundle) return []
-    const merged = new Map<string, number>()
-
-    const addEntries = (record: Record<string, number> | undefined) => {
-      if (!record) return
-      for (const [label, count] of Object.entries(record)) {
-        if (!count) continue
-        merged.set(label, (merged.get(label) ?? 0) + Number(count))
-      }
+    if (categoryFolders.length > 0) {
+      return categoryFolders.map((f) => ({ name: f.name, count: f.count })).slice(0, 10)
     }
-
-    addEntries(bundle.stats.categories)
-    addEntries(bundle.dashboard.categories.dated_categories)
-    addEntries(bundle.dashboard.categories.non_dated_categories)
-
-    return Array.from(merged.entries())
-      .map(([name, count]) => ({ name, count }))
+    return Object.entries(bundle.stats.categories || {})
+      .filter(([, count]) => Number(count) > 0)
+      .map(([name, count]) => ({ name, count: Number(count) }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 8)
-  }, [bundle])
+      .slice(0, 10)
+  }, [bundle, categoryFolders])
 
   const maxCategoryCount = useMemo(
     () => Math.max(1, ...categoryChartEntries.map((item) => item.count)),
@@ -387,9 +399,13 @@ export function HomeDashboardPage() {
               accent="gold"
             />
             <StatCard
-              label="Dated vs Non-Dated"
-              value={`${summary.dated_screenshots_count} / ${summary.non_dated_screenshots_count}`}
-              hint={`${summary.unclassified_screenshots_count} awaiting review`}
+              label="AI Categories"
+              value={`${categoryFolders.length} / ${SCREENSHOT_CATEGORIES.length}`}
+              hint={
+                categoryFolders[0]
+                  ? `Top: ${categoryFolders[0].name} (${categoryFolders[0].count})`
+                  : '10 trained classification folders'
+              }
               icon={<FolderOpen className="h-5 w-5" />}
               accent="slate"
             />
@@ -516,18 +532,20 @@ export function HomeDashboardPage() {
                 <SectionHeader
                   eyebrow="Storage Health"
                   title="Cleanup Readiness"
-                  subtitle="Computed from dated & non-dated retention rules"
+                  subtitle="Evaluated across your classified categories & protected items"
                 />
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl border border-midnight-border bg-midnight-secondary p-3.5">
-                    <p className="text-xs text-slate-muted">Dated Eligible</p>
-                    <p className="mt-1 text-xl font-semibold text-white">{insights.dated_count}</p>
+                    <p className="text-xs text-slate-muted">Eligible For Review</p>
+                    <p className="mt-1 text-xl font-semibold text-white">
+                      {insights.eligible_count}
+                    </p>
                   </div>
                   <div className="rounded-2xl border border-midnight-border bg-midnight-secondary p-3.5">
-                    <p className="text-xs text-slate-muted">Non-Dated Eligible</p>
+                    <p className="text-xs text-slate-muted">Kept Protected</p>
                     <p className="mt-1 text-xl font-semibold text-white">
-                      {insights.non_dated_count}
+                      {bundle.stats.kept_count}
                     </p>
                   </div>
                 </div>
@@ -562,6 +580,52 @@ export function HomeDashboardPage() {
               </div>
             </Card>
           </div>
+
+          {/* Category Folders Grid (matching Android HomeDashboardScreen) */}
+          {categoryFolders.length > 0 ? (
+            <Card padding="lg" className="space-y-4">
+              <SectionHeader
+                eyebrow="AI Classification Folders"
+                title={`Categories (${categoryFolders.length})`}
+                subtitle="Organized automatically by the trained 10-category ML classifier"
+                action={
+                  <Link
+                    to={ROUTES.DATED_LIBRARY}
+                    className="text-xs font-medium text-gold-primary hover:underline"
+                  >
+                    Manage All Folders →
+                  </Link>
+                }
+              />
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {categoryFolders.map((folder) => (
+                  <Link
+                    key={folder.name}
+                    to={`${ROUTES.DATED_LIBRARY}?category=${encodeURIComponent(folder.name)}`}
+                    className="group rounded-[20px] border border-midnight-border bg-midnight-secondary p-4 transition-colors hover:border-gold-primary/50"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <CategoryBadge category={folder.name} />
+                      <span className="text-xs font-medium text-slate-muted">
+                        {folder.count} · {folder.totalMb.toFixed(2)} MB
+                      </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      {folder.previews.map((shot) => (
+                        <ProtectedScreenshotThumb
+                          key={shot.id}
+                          screenshotId={shot.id}
+                          alt={shot.extracted_title || shot.file_name}
+                          className="h-16 w-full rounded-lg border border-midnight-border"
+                        />
+                      ))}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          ) : null}
 
           {/* Search & Recent Screenshots Grid */}
           <Card padding="lg" className="space-y-4">
