@@ -102,7 +102,7 @@ fun NotificationsScreen(
                 }
 
                 NotificationCard(
-                    title = "Two screenshots expire tomorrow",
+                    title = "Two photos expire tomorrow",
                     body = "Jazz at the Garden and Arc table lamp are eligible for deletion on 17 Oct. Keep them if you need more time.",
                     time = "09:00",
                     onAction = onReviewScreenshots,
@@ -110,7 +110,7 @@ fun NotificationsScreen(
 
                 NotificationCard(
                     title = "A little space is waiting",
-                    body = "6 older screenshots are ready for review. You could free 18.4 MB. Automatic cleanup is off.",
+                    body = "6 older photos are ready for review. You could free 18.4 MB. Automatic cleanup is off.",
                     time = "08:45",
                     onAction = onReviewScreenshots,
                 )
@@ -218,7 +218,7 @@ private fun NotificationCard(
         }
         Text(text = body, style = CardMeta, color = SnapTaskColors.TextSecondary)
         Text(
-            text = "Review screenshots →",
+            text = "Review photos →",
             style = inter(13.sp, FontWeight.SemiBold),
             color = SnapTaskColors.GoldenYellowLight,
             modifier = Modifier.clickable(role = Role.Button, onClick = onAction),

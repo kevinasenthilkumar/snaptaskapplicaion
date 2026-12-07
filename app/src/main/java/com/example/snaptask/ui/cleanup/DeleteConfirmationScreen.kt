@@ -61,11 +61,11 @@ fun DeleteConfirmationScreen(
     modifier: Modifier = Modifier,
 ) {
     val question = if (categoryName != null) {
-        "Delete all $count screenshots in $categoryName?"
+        "Delete all $count photos in $categoryName?"
     } else {
-        "Delete $count screenshot${if (count > 1) "s" else ""}?"
+        "Delete $count photo${if (count > 1) "s" else ""}?"
     }
-    val buttonLabel = "Delete $count screenshot${if (count > 1) "s" else ""}"
+    val buttonLabel = "Delete $count photo${if (count > 1) "s" else ""}"
 
     Box(
         modifier = modifier
@@ -102,7 +102,7 @@ fun DeleteConfirmationScreen(
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "These screenshots will be removed from your phone gallery. Android will ask for your confirmation.",
+                text = "These photos will be removed from your selected folder. Android will ask for your confirmation.",
                 style = DialogBody,
                 color = SnapTaskColors.TextSecondary,
                 textAlign = TextAlign.Center,

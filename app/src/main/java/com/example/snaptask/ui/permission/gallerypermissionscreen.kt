@@ -1,15 +1,13 @@
 package com.example.snaptask.ui.permission
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,39 +21,49 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import coil.compose.AsyncImage
 import com.example.snaptask.R
+import com.example.snaptask.data.local.SafFolderPreview
+import com.example.snaptask.data.local.SafImageItem
 import com.example.snaptask.ui.components.AnimatedPocketDoll
+import com.example.snaptask.ui.components.DoodleBackground
+import com.example.snaptask.ui.components.SnapTaskInfoNote
 import com.example.snaptask.ui.components.SnapTaskPrimaryButton
+import com.example.snaptask.ui.components.SnapTaskSecondaryButton
+import com.example.snaptask.ui.components.formatFileSize
 import com.example.snaptask.ui.theme.InterFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
 import com.example.snaptask.ui.theme.SnapTaskType
+import com.example.snaptask.viewmodel.SafPreviewUiState
 
-// Colors used only on this screen
 private object PermissionColors {
-    val Scrim = Color(0xCC000000)
-    val DialogBackground = Color(0xFF151924)
     val EmblemDisc = Color(0x33FAB818)
     val IconTile = Color(0x26FAB818)
-    val Border = Color(0xFF232A3B)
+    val ErrorBg = Color(0x26EF4444)
+    val ErrorBorder = Color(0x66EF4444)
 }
 
 private fun inter(
@@ -72,123 +80,179 @@ private fun inter(
 
 private val Heading = inter(28.sp, lineHeight = 33.04.sp)
 private val Supporting14 = inter(14.sp, lineHeight = 21.sp)
-private val RowTitle = inter(14.sp, FontWeight.SemiBold, 21.sp)
+private val RowTitle = inter(14.sp, FontWeight.SemiBold, 20.sp)
 private val RowSubtitle = inter(12.sp, lineHeight = 18.sp)
-private val DialogQuestion = inter(21.sp, lineHeight = 27.3.sp)
-private val DialogBody = inter(13.sp, lineHeight = 19.5.sp)
 
+/**
+ * Storage Access Framework (SAF) Folder Selection & Pre-Scan Review Screen.
+ * Replaces broad READ_MEDIA_IMAGES / READ_EXTERNAL_STORAGE gallery permissions.
+ */
 @Composable
 fun GalleryPermissionScreen(
     onBack: () -> Unit,
-    onAllow: () -> Unit,
-    onDontAllow: () -> Unit,
+    previewState: SafPreviewUiState = SafPreviewUiState(),
+    selectedFolderName: String? = null,
+    selectedFolderUri: String? = null,
+    onFolderPicked: (Uri?) -> Unit = {},
+    onStartClassification: () -> Unit = {},
+    onDisconnectFolder: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val permissionsToRequest = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            arrayOf(
-                Manifest.permission.READ_MEDIA_IMAGES,
-                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
-        } else {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
+    val initialUri = selectedFolderUri?.let { runCatching { Uri.parse(it) }.getOrNull() }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { pickedUri ->
+        onFolderPicked(pickedUri)
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        val hasAccess = results.values.any { it }
-        if (hasAccess) {
-            onAllow()
-        } else {
-            onDontAllow()
-        }
-    }
+    val preview: SafFolderPreview? = previewState.preview
+    val hasImagesToScan = preview != null && preview.images.isNotEmpty() && preview.permissionError == null
 
-    fun handleAllowClick() {
-        val hasAccess = permissionsToRequest.any {
-            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-        }
-
-        if (hasAccess) {
-            onAllow()
-        } else {
-            permissionLauncher.launch(permissionsToRequest)
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SnapTaskColors.Background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        // Page behind the dialog
-        Column(modifier = Modifier.fillMaxSize()) {
+    DoodleBackground(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
             PermissionAppBar(onBack)
 
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 14.dp),
+                    .padding(horizontal = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FeatureEmblem()
-                Text(
-                    text = "Your screenshots.\nYour permission.",
-                    style = Heading,
-                    color = SnapTaskColors.TextPrimary,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = "To sort screenshots, SnapTask needs access to the photos you choose.",
-                    style = Supporting14,
-                    color = SnapTaskColors.TextSecondary,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                PermissionCard()
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(Modifier.height(4.dp))
+                        FeatureEmblem()
+                        Text(
+                            text = "Select Photo Folder",
+                            style = Heading,
+                            color = SnapTaskColors.TextPrimary,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "Choose the specific folder SnapTask may read. No other device folders are accessed, and all OCR & AI classification runs 100% offline on this device.",
+                            style = Supporting14,
+                            color = SnapTaskColors.TextSecondary,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
 
-                Spacer(Modifier.weight(1f))
+                item {
+                    SafPrivacyCard()
+                }
 
-                Text(
-                    text = "Permission required to access real screenshots",
-                    style = SnapTaskType.Caption,
-                    color = SnapTaskColors.TextSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                // Folder Picker / Status Card
+                item {
+                    SelectedFolderSummaryCard(
+                        folderName = preview?.folderName ?: selectedFolderName,
+                        preview = preview,
+                        isLoading = previewState.isLoading,
+                    )
+                }
+
+                if (previewState.errorMessage != null) {
+                    item {
+                        StatusBanner(
+                            text = previewState.errorMessage,
+                            isError = true,
+                        )
+                    }
+                } else if (previewState.statusMessage != null) {
+                    item {
+                        StatusBanner(
+                            text = previewState.statusMessage,
+                            isError = false,
+                        )
+                    }
+                }
+
+                // Review images BEFORE running OCR/classification
+                if (preview != null && preview.images.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Preview found images (${preview.images.size})",
+                                style = RowTitle,
+                                color = SnapTaskColors.Burgundy,
+                            )
+                            Text(
+                                text = "Review the files inside \"${preview.folderName}\" before starting on-device classification.",
+                                style = RowSubtitle,
+                                color = SnapTaskColors.TextSecondary,
+                            )
+                        }
+                    }
+
+                    items(
+                        items = preview.images.take(50),
+                        key = { it.id },
+                    ) { img ->
+                        SafImagePreviewRow(image = img)
+                    }
+
+                    if (preview.images.size > 50) {
+                        item {
+                            Text(
+                                text = "+ ${preview.images.size - 50} more images in \"${preview.folderName}\" will also be included.",
+                                style = SnapTaskType.Caption,
+                                color = SnapTaskColors.TextSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    SnapTaskInfoNote(
+                        text = "Original images, URIs, and OCR text never leave your device and are never uploaded to any server."
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
+            // Bottom Action Bar
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (hasImagesToScan) {
+                    SnapTaskPrimaryButton(
+                        label = "Classify ${preview?.images?.size ?: 0} Images On-Device",
+                        onClick = onStartClassification,
+                    )
+                    SnapTaskSecondaryButton(
+                        label = "Choose Another Folder",
+                        onClick = { folderPickerLauncher.launch(initialUri) },
+                    )
+                } else {
+                    SnapTaskPrimaryButton(
+                        label = if (selectedFolderUri == null) "Select Photo Folder" else "Choose Folder to Scan",
+                        onClick = { folderPickerLauncher.launch(initialUri) },
+                    )
+                }
+
+                if (selectedFolderUri != null) {
+                    SnapTaskSecondaryButton(
+                        label = "Disconnect Folder",
+                        onClick = onDisconnectFolder,
+                    )
+                }
             }
 
             MascotNook()
         }
-
-        // Scrim (also blocks taps on the page behind)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(PermissionColors.Scrim)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
-        )
-
-        // Dialog
-        PermissionDialog(
-            onAllow = ::handleAllowClick,
-            onDontAllow = onDontAllow,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 24.dp)
-                .offset(y = 19.5.dp),
-        )
     }
 }
 
@@ -210,7 +274,7 @@ private fun PermissionAppBar(onBack: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onBack),
         )
         Text(
-            text = "Add screenshots",
+            text = "Folder access (SAF)",
             style = SnapTaskType.AppBarTitle,
             color = SnapTaskColors.Burgundy,
         )
@@ -231,52 +295,52 @@ private fun PermissionAppBar(onBack: () -> Unit) {
 private fun FeatureEmblem() {
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(132.dp),
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(PermissionColors.EmblemDisc),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(108.dp)
-                .clip(RoundedCornerShape(38.dp))
-                .background(PermissionColors.EmblemDisc),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_images_emblem),
-                contentDescription = null,
-                modifier = Modifier.size(44.dp),
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_nav_library),
+            contentDescription = null,
+            modifier = Modifier.size(26.dp),
+        )
     }
 }
 
 @Composable
-private fun PermissionCard() {
+private fun SafPrivacyCard() {
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SnapTaskColors.Surface)
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PreferenceRow(
-            icon = R.drawable.ic_row_shield_check,
-            title = "Only what you allow",
-            subtitle = "Change access in Android Settings anytime.",
+        PrivacyBulletRow(
+            icon = R.drawable.ic_choose_screenshots,
+            title = "Single folder scope",
+            subtitle = "Only the folder you choose (and its subfolders) is readable.",
         )
-        PreferenceRow(
-            icon = R.drawable.ic_row_image,
-            title = "Built for screenshots",
-            subtitle = "Your other photos are not cleanup targets.",
+        PrivacyBulletRow(
+            icon = R.drawable.ic_sparkles_accent,
+            title = "Offline on-device AI",
+            subtitle = "ML Kit OCR + trained SnapTask classifier run locally in airplane mode.",
+        )
+        PrivacyBulletRow(
+            icon = R.drawable.ic_trash,
+            title = "Revoke anytime",
+            subtitle = "Disconnect your folder in one tap to release access immediately.",
         )
     }
 }
 
 @Composable
-private fun PreferenceRow(
-    icon: Int,
+private fun PrivacyBulletRow(
+    @DrawableRes icon: Int,
     title: String,
     subtitle: String,
 ) {
@@ -287,103 +351,150 @@ private fun PreferenceRow(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(PermissionColors.IconTile),
             contentAlignment = Alignment.Center,
         ) {
             Image(
                 painter = painterResource(icon),
                 contentDescription = null,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = RowTitle, color = SnapTaskColors.TextPrimary)
             Text(text = subtitle, style = RowSubtitle, color = SnapTaskColors.TextSecondary)
         }
-        Image(
-            painter = painterResource(R.drawable.ic_chevron_right),
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-        )
     }
 }
 
 @Composable
-private fun PermissionDialog(
-    onAllow: () -> Unit,
-    onDontAllow: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun SelectedFolderSummaryCard(
+    folderName: String?,
+    preview: SafFolderPreview?,
+    isLoading: Boolean,
 ) {
-    Column(
-        modifier = modifier
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(PermissionColors.DialogBackground)
-            .padding(26.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_images_dialog),
-            contentDescription = null,
-            modifier = Modifier.size(32.dp),
-        )
-        Text(
-            text = "Allow SnapTask to access photos and videos on this device?",
-            style = DialogQuestion,
-            color = SnapTaskColors.TextPrimary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = "Screenshot access helps organize your library.",
-            style = DialogBody,
-            color = SnapTaskColors.TextSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        SnapTaskPrimaryButton(label = "Allow", onClick = onAllow)
-        SecondaryTextButton(label = "Don’t Allow", onClick = onDontAllow)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(20.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            AnimatedPocketDoll(
-                drawableRes = R.drawable.img_pocket_doll_mascot_small,
-                width = 16.dp,
-                height = 20.dp,
-                jumpHeightDp = 4f,
-                wanderWidthDp = 4f,
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = SnapTaskColors.GoldenYellow,
+                strokeWidth = 2.5.dp,
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(PermissionColors.IconTile),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = if (folderName != null) "Selected folder: $folderName" else "No folder connected",
+                style = RowTitle,
+                color = SnapTaskColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val detail = when {
+                isLoading -> "Inspecting selected folder contents..."
+                preview != null && preview.permissionError == null -> {
+                    val skippedNote = if (preview.skippedUnsupportedCount > 0) {
+                        " · ${preview.skippedUnsupportedCount} non-image skipped"
+                    } else ""
+                    "${preview.images.size} valid images · ${preview.subfoldersScanned} subfolders$skippedNote"
+                }
+                else -> "Tap \"Select Photo Folder\" below to pick a folder."
+            }
+            Text(
+                text = detail,
+                style = RowSubtitle,
+                color = SnapTaskColors.TextSecondary,
             )
         }
     }
 }
 
 @Composable
-private fun SecondaryTextButton(label: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+private fun StatusBanner(
+    text: String,
+    isError: Boolean,
+) {
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
             .clip(shape)
-            .background(SnapTaskColors.Surface)
-            .border(1.dp, PermissionColors.Border, shape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .background(if (isError) PermissionColors.ErrorBg else SnapTaskColors.DarkCard)
+            .border(1.dp, if (isError) PermissionColors.ErrorBorder else SnapTaskColors.DarkCardBorder, shape)
+            .padding(14.dp),
     ) {
         Text(
-            text = label,
-            style = SnapTaskType.ButtonLabel,
-            color = SnapTaskColors.Burgundy,
+            text = text,
+            style = RowSubtitle,
+            color = if (isError) Color(0xFFFCA5A5) else SnapTaskColors.TextSecondary,
         )
+    }
+}
+
+@Composable
+private fun SafImagePreviewRow(image: SafImageItem) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.DarkCardBorder, shape)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = image.contentUri,
+            contentDescription = image.displayName,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF1E2433)),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = image.displayName,
+                style = RowTitle,
+                color = SnapTaskColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${formatFileSize(image.sizeBytes)} · ${image.relativeFolder}",
+                style = RowSubtitle,
+                color = SnapTaskColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -392,13 +503,13 @@ private fun MascotNook() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(34.dp),
+            .height(28.dp),
     ) {
         AnimatedPocketDoll(
             drawableRes = R.drawable.img_pocket_doll_mascot_small,
             width = 18.dp,
             height = 22.5.dp,
-            modifier = Modifier.offset(x = 259.dp, y = 4.dp),
+            modifier = Modifier.offset(x = 259.dp, y = 2.dp),
         )
     }
 }
@@ -406,5 +517,5 @@ private fun MascotNook() {
 @Preview(showBackground = true, widthDp = 412, heightDp = 892)
 @Composable
 private fun GalleryPermissionScreenPreview() {
-    GalleryPermissionScreen(onBack = {}, onAllow = {}, onDontAllow = {})
+    GalleryPermissionScreen(onBack = {})
 }

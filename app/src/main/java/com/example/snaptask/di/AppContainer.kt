@@ -1,30 +1,37 @@
 package com.example.snaptask.di
 
 import android.content.Context
+import com.example.snaptask.data.ai.LocalClassifier
 import com.example.snaptask.data.ai.LocalOcrProcessor
 import com.example.snaptask.data.cleaner.MediaCleaner
 import com.example.snaptask.data.local.AppDatabase
-import com.example.snaptask.data.local.MediaStoreScanner
 import com.example.snaptask.data.local.PreferencesManager
+import com.example.snaptask.data.local.SafFolderManager
 import com.example.snaptask.data.network.AuthInterceptor
 import com.example.snaptask.data.network.RetrofitClient
 import com.example.snaptask.data.repository.*
 
 /**
  * Manual DI container — instantiated once in SnapTaskApplication.
+ * Screenshot scanning, OCR, and AI classification operate strictly offline via SAF
+ * with zero network dependency or screenshot data leaving the device.
  */
 class AppContainer(context: Context) {
 
+    init {
+        LocalClassifier.ensureInitialized(context)
+    }
+
     val database = AppDatabase.getDatabase(context)
     val preferencesManager = PreferencesManager(context)
-    val mediaStoreScanner = MediaStoreScanner(context)
+    val safFolderManager = SafFolderManager(context)
     val ocrProcessor = LocalOcrProcessor(context)
 
     private val authInterceptor = AuthInterceptor(preferencesManager)
     private val apiService = RetrofitClient.create(authInterceptor)
 
-    val authRepository = AuthRepository(apiService, preferencesManager, database)
-    val screenshotRepository = ScreenshotRepository(context, apiService, database)
+    val authRepository = AuthRepository(apiService, preferencesManager, database, safFolderManager)
+    val screenshotRepository = ScreenshotRepository(context, safFolderManager, database)
     val mediaCleaner = MediaCleaner(context, screenshotRepository)
     val gameRepository = GameRepository(apiService, database, mediaCleaner)
     val datedItemRepository = DatedItemRepository(apiService)

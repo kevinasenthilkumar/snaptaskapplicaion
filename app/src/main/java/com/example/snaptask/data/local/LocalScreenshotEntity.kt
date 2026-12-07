@@ -1,7 +1,7 @@
 package com.example.snaptask.data.local
 
 data class LocalScreenshotEntity(
-    val id: Long, // MediaStore._ID
+    val id: Long, // Deterministic ID derived from SAF Document URI
     val contentUri: String,
     val displayName: String,
     val capturedAt: Long,

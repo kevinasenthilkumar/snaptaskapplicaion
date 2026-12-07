@@ -156,7 +156,7 @@ fun CombinedGameResultStage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Screenshots reviewed",
+                            text = "Photos reviewed",
                             style = SnapTaskType.Caption,
                             color = SnapTaskColors.TextSecondary,
                         )
@@ -174,7 +174,7 @@ fun CombinedGameResultStage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Screenshots kept",
+                            text = "Photos kept",
                             style = SnapTaskType.Caption,
                             color = SnapTaskColors.TextSecondary,
                         )
@@ -192,7 +192,7 @@ fun CombinedGameResultStage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Screenshots deleted",
+                            text = "Photos deleted",
                             style = SnapTaskType.Caption,
                             color = SnapTaskColors.TextSecondary,
                         )

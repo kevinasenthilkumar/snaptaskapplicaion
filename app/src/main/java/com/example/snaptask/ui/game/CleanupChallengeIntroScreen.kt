@@ -101,7 +101,7 @@ fun CleanupChallengeIntroScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = "5-Screenshot Cleanup",
+                    text = "5-Photo Cleanup",
                     style = SnapTaskType.Headline.copy(fontSize = 24.sp, lineHeight = 30.sp),
                     color = SnapTaskColors.TextPrimary,
                     textAlign = TextAlign.Center,
@@ -110,7 +110,7 @@ fun CleanupChallengeIntroScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Review five random screenshots directly from your gallery. Quickly decide what to KEEP and what to DELETE with full control.",
+                    text = "Review five random photos directly from your selected folder. Quickly decide what to KEEP and what to DELETE with full control.",
                     style = SnapTaskType.Body,
                     color = SnapTaskColors.TextSecondary,
                     textAlign = TextAlign.Center,

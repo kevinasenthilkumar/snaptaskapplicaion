@@ -107,7 +107,7 @@ fun OnboardingScreen(
                 color = SnapTaskColors.Burgundy,
             )
             Text(
-                text = "A tidy home for every screenshot.",
+                text = "A tidy home for every photo.",
                 style = Heading,
                 color = SnapTaskColors.TextPrimary,
                 modifier = Modifier.fillMaxWidth(),
@@ -312,8 +312,8 @@ private fun PreferenceCard() {
     ) {
         PreferenceRow(
             icon = R.drawable.ic_row_scan_line,
-            title = "Scans only screenshots",
-            subtitle = "Photos stay private, only screenshots are sorted.",
+            title = "Scans only your selected folder",
+            subtitle = "Photos stay private; only the folder you pick is organized.",
         )
         PreferenceRow(
             icon = R.drawable.ic_row_sparkles,

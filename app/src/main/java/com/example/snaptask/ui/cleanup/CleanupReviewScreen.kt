@@ -111,9 +111,9 @@ fun CleanupReviewScreen(
                 Text(text = "Keep what matters.", style = Heading, color = SnapTaskColors.TextPrimary)
                 Text(
                     text = if (screenshots.isNotEmpty())
-                        "Review ${screenshots.size} screenshots before deleting."
+                        "Review ${screenshots.size} photos before deleting."
                     else
-                        "No screenshots eligible for cleanup yet.",
+                        "No photos eligible for cleanup yet.",
                     style = Subtitle,
                     color = SnapTaskColors.TextSecondary,
                 )
@@ -167,7 +167,7 @@ fun CleanupReviewScreen(
 
                     if (selectedIds.isNotEmpty()) {
                         SnapTaskPrimaryButton(
-                            label = "Delete ${selectedIds.size} screenshot${if (selectedIds.size > 1) "s" else ""}",
+                            label = "Delete ${selectedIds.size} photo${if (selectedIds.size > 1) "s" else ""}",
                             onClick = { onDeleteConfirmed(selectedIds.toList()) },
                             leadingIcon = painterResource(R.drawable.ic_trash),
                         )

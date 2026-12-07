@@ -56,7 +56,7 @@ class CleanupGameViewModel(
             if (eligible.isEmpty()) {
                 _state.value = _state.value.copy(
                     isLoading = false,
-                    errorMessage = "No eligible screenshots found in your gallery. Please scan your gallery first."
+                    errorMessage = "No eligible photos found in your folder. Please scan a folder first."
                 )
                 return@launch
             }
@@ -97,7 +97,7 @@ class CleanupGameViewModel(
 
         if (uri == null) {
             _state.value = _state.value.copy(
-                errorMessage = "Invalid screenshot URI for deletion.",
+                errorMessage = "Invalid photo URI for deletion.",
                 pendingDeleteScreenshot = null
             )
             return
@@ -107,7 +107,7 @@ class CleanupGameViewModel(
         val launched = mediaCleaner.requestTrash(listOf(uri), launcher)
         if (!launched) {
             _state.value = _state.value.copy(
-                errorMessage = "Could not trigger deletion dialog. Screenshot kept.",
+                errorMessage = "Could not trigger deletion dialog. Photo kept.",
                 pendingDeleteScreenshot = null
             )
         }
@@ -147,7 +147,7 @@ class CleanupGameViewModel(
             )
             _state.value = _state.value.copy(
                 pendingDeleteScreenshot = null,
-                errorMessage = "Deletion cancelled. Screenshot remains in your gallery. You may retry or choose KEEP."
+                errorMessage = "Deletion cancelled. Photo remains in your folder. You may retry or choose KEEP."
             )
         }
     }

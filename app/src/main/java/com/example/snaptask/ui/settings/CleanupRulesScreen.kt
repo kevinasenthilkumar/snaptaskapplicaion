@@ -95,17 +95,17 @@ fun CleanupRulesScreen(
                     icon = R.drawable.ic_sparkles_accent,
                     title = "AI Categorisation",
                     subtitle = "10 Predefined Library Categories",
-                    body = "Screenshots are classified using on-device text understanding into predefined folders. Screenshots that cannot be confidently classified remain in 'Other' for manual review.",
+                    body = "Photos are classified using on-device text understanding into predefined folders. Photos that cannot be confidently classified remain in 'Other' for manual review.",
                     example = "Categories: Tickets · Travel · Bills & Payments · Receipts & Orders · Shopping · Food & Recipes · Study & Notes · Chats & Social · Maps & Places · Other",
                 )
 
                 // Duplicate Screenshot Management Card
                 RuleCard(
                     icon = R.drawable.ic_row_shield_check,
-                    title = "Duplicate Management",
-                    subtitle = "Content & MediaStore Verification",
-                    body = "Identifies exact duplicate screenshots using stable MediaStore image IDs and file hashes. Duplicates are flagged for your review and never removed automatically without your consent.",
-                    example = "Protection: Identical duplicates detected · Similar images safely preserved",
+                    title = "Folder Scope & Safety",
+                    subtitle = "Storage Access Framework (SAF)",
+                    body = "Scans strictly inside the single folder you explicitly selected using Android's system folder picker. SnapTask never reads your full gallery and never deletes originals automatically.",
+                    example = "Protection: Scoped folder URI permission · 100% offline local classification",
                 )
 
                 // Protect Kept Card
@@ -124,7 +124,7 @@ fun CleanupRulesScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(text = "Protect kept screenshots", style = CardTitle, color = SnapTaskColors.TextPrimary)
+                            Text(text = "Protect kept photos", style = CardTitle, color = SnapTaskColors.TextPrimary)
                             Text(text = "Always exclude items marked Keep", style = CardSubtitle, color = SnapTaskColors.TextSecondary)
                         }
                         SnapTaskSwitch(checked = protectKeptChecked, onCheckedChange = { protectKeptChecked = it })

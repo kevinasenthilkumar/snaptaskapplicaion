@@ -41,10 +41,6 @@ class HomeViewModel(
                 is Resource.Error -> _uiState.value = _uiState.value.copy(error = r.message)
                 is Resource.Loading -> Unit
             }
-            when (val r = datedItemRepository.getUpcoming()) {
-                is Resource.Success -> _uiState.value = _uiState.value.copy(upcomingItems = r.data)
-                else -> Unit
-            }
             when (val r = notificationRepository.getUnreadCount()) {
                 is Resource.Success -> _uiState.value = _uiState.value.copy(unreadNotificationCount = r.data.unreadCount)
                 else -> Unit

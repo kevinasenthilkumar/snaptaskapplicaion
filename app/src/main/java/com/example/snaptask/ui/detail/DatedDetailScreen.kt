@@ -199,14 +199,14 @@ fun DatedDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(text = "PREVIEW", style = inter(11.sp), color = Color(0xFFE5B6C3))
-                            Text(text = "Screenshot", style = inter(24.sp, FontWeight.Bold), color = Color.White)
+                            Text(text = "Photo", style = inter(24.sp, FontWeight.Bold), color = Color.White)
                         }
                     }
                 }
 
                 // Title
                 Text(
-                    text = screenshot?.extractedTitle ?: (screenshot?.displayName ?: "Screenshot details"),
+                    text = screenshot?.extractedTitle ?: (screenshot?.displayName ?: "Photo details"),
                     style = Heading,
                     color = SnapTaskColors.TextPrimary
                 )
@@ -438,7 +438,7 @@ private fun DetailAppBar(onBack: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onBack),
         )
         Text(
-            text = "Screenshot Intelligence",
+            text = "Photo Intelligence",
             style = SnapTaskType.AppBarTitle,
             color = SnapTaskColors.Burgundy,
         )

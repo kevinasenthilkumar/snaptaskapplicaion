@@ -88,7 +88,7 @@ fun CombinedGameCleanupStage(
                             color = SnapTaskColors.Burgundy,
                         )
                         Text(
-                            text = "Screenshot ${currentIndex + 1} of $totalCount",
+                            text = "Photo ${currentIndex + 1} of $totalCount",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             color = SnapTaskColors.TextPrimary,
@@ -149,7 +149,7 @@ fun CombinedGameCleanupStage(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = "AI identified this screenshot as:",
+                            text = "AI identified this photo as:",
                             style = SnapTaskType.Caption,
                             color = SnapTaskColors.TextSecondary,
                         )
@@ -204,7 +204,7 @@ fun CombinedGameCleanupStage(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "No screenshot available.",
+                            text = "No photo available.",
                             style = SnapTaskType.Body,
                             color = SnapTaskColors.TextSecondary,
                         )

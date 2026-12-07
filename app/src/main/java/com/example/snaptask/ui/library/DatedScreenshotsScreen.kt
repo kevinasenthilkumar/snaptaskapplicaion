@@ -128,7 +128,7 @@ fun DatedScreenshotsScreen(
                 .navigationBarsPadding(),
         ) {
             HeaderBar(
-                title = if (isFolderView) selectedCategoryFilter else "Screenshot Library",
+                title = if (isFolderView) selectedCategoryFilter else "Photo Library",
                 onBack = {
                     if (isFolderView) {
                         selectedCategoryFilter = "All"
@@ -157,15 +157,15 @@ fun DatedScreenshotsScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (isFolderView) selectedCategoryFilter else "Screenshot Library",
+                        text = if (isFolderView) selectedCategoryFilter else "Photo Library",
                         style = Heading.copy(fontWeight = FontWeight.Bold),
                         color = SnapTaskColors.TextPrimary,
                     )
                     Text(
                         text = if (isFolderView)
-                            "${filteredItems.size} screenshots · $totalSize"
+                            "${filteredItems.size} photos · $totalSize"
                         else
-                            "Browse screenshots sorted into the 10 trained SnapTask categories or dismiss copies from SnapTask without affecting original files.",
+                            "Browse photos sorted into the 10 trained SnapTask categories or dismiss copies from SnapTask without affecting original files.",
                         style = Subtitle,
                         color = SnapTaskColors.TextSecondary,
                         modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
@@ -206,7 +206,7 @@ fun DatedScreenshotsScreen(
                             )
                             Spacer(Modifier.size(8.dp))
                             Text(
-                                text = "Scan My Screenshots",
+                                text = "Scan My Photos",
                                 style = TabLabel.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
                                 color = SnapTaskColors.TextDark,
                                 maxLines = 1,
@@ -279,7 +279,7 @@ fun DatedScreenshotsScreen(
                         SnapTaskSearchField(
                             value = query,
                             onValueChange = { query = it },
-                            placeholder = if (isFolderView) "Search in $selectedCategoryFilter" else "Search screenshots or text",
+                            placeholder = if (isFolderView) "Search in $selectedCategoryFilter" else "Search photos or text",
                         )
                         Spacer(Modifier.height(10.dp))
                     }
@@ -345,7 +345,7 @@ fun DatedScreenshotsScreen(
                                         color = SnapTaskColors.TextPrimary,
                                     )
                                     Text(
-                                        text = "No screenshots categorized as $selectedCategoryFilter yet.",
+                                        text = "No photos categorized as $selectedCategoryFilter yet.",
                                         style = RecordMeta,
                                         color = SnapTaskColors.TextSecondary,
                                         textAlign = TextAlign.Center,
@@ -395,7 +395,7 @@ fun DatedScreenshotsScreen(
                     if (query.isNotBlank() && filteredItems.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Matching Screenshots (${filteredItems.size})",
+                                text = "Matching Photos (${filteredItems.size})",
                                 style = SectionTitle,
                                 color = SnapTaskColors.TextPrimary,
                                 modifier = Modifier.padding(top = 6.dp),
@@ -433,14 +433,14 @@ fun DatedScreenshotsScreen(
             containerColor = SnapTaskColors.DarkCard,
             title = {
                 Text(
-                    text = "Dismiss scanned screenshots?",
+                    text = "Dismiss scanned photos?",
                     style = SectionTitle,
                     color = SnapTaskColors.TextPrimary,
                 )
             },
             text = {
                 Text(
-                    text = "This removes all scanned screenshots from SnapTask folders, categories, and cached copies so every folder becomes empty. Original photos in your phone gallery remain untouched.",
+                    text = "This removes all scanned photos from SnapTask folders, categories, and cached copies so every folder becomes empty. Original photos in your phone gallery remain untouched.",
                     style = Subtitle,
                     color = SnapTaskColors.TextSecondary,
                 )
@@ -647,7 +647,7 @@ private fun LibraryRecordRow(
         }
         Image(
             painter = painterResource(R.drawable.ic_trash),
-            contentDescription = "Delete screenshot",
+            contentDescription = "Delete photo",
             modifier = Modifier
                 .size(20.dp)
                 .clickable(role = Role.Button, onClick = onDelete),

@@ -98,7 +98,7 @@ fun AutomationSettingsScreen(
                 // Daily Option Card
                 RadioCard(
                     title = "Daily automation",
-                    body = "Run daily at 09:00 for eligible screenshots. Requires Android setup and your explicit consent.",
+                    body = "Run daily at 09:00 for eligible photos. Requires Android setup and your explicit consent.",
                     selected = selectedOption == 0,
                     onClick = { selectedOption = 0 },
                 )

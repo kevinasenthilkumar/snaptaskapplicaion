@@ -106,13 +106,13 @@ fun HowDatedScreen(
                 color = SnapTaskColors.Burgundy,
             )
             Text(
-                text = "Screenshots sorted\nby category.",
+                text = "Photos sorted\nby category.",
                 style = Heading,
                 color = SnapTaskColors.TextPrimary,
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "Tickets, Travel, Bills, Orders, Food, Notes and more. Tap any category card on Home to see all screenshots inside.",
+                text = "Tickets, Travel, Bills, Orders, Food, Notes and more. Tap any category card on Home to see all photos inside.",
                 style = Supporting14,
                 color = SnapTaskColors.TextSecondary,
                 modifier = Modifier.fillMaxWidth(),
@@ -123,7 +123,7 @@ fun HowDatedScreen(
             InformationNote()
 
             Text(
-                text = "Easily search, filter and inspect your screenshots inside any category.",
+                text = "Easily search, filter and inspect your photos inside any category.",
                 style = Supporting13,
                 color = SnapTaskColors.TextSecondary,
                 modifier = Modifier.fillMaxWidth(),
@@ -294,7 +294,7 @@ private fun RetentionTimeline() {
         )
         TimelineEvent(
             date = "IMAGES",
-            title = "View all screenshots inside",
+            title = "View all photos inside",
             body = "Tap any card to view full-resolution previews, details and text.",
         )
     }

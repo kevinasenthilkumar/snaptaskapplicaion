@@ -2,6 +2,7 @@ package com.example.snaptask.data.repository
 
 import com.example.snaptask.data.local.AppDatabase
 import com.example.snaptask.data.local.PreferencesManager
+import com.example.snaptask.data.local.SafFolderManager
 import com.example.snaptask.data.network.*
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
@@ -14,12 +15,18 @@ class AuthRepository(
     private val apiService: ApiService,
     private val prefsManager: PreferencesManager,
     private val database: AppDatabase,
+    private val safFolderManager: SafFolderManager,
 ) {
     suspend fun login(email: String, password: String): Resource<AuthResponse> {
         return try {
+            val previousUserId = prefsManager.userId.first()
             val response = apiService.login(LoginRequest(email, password))
             if (response.isSuccessful && response.body()?.success == true) {
                 val authData = response.body()!!.data!!
+                if (previousUserId == null || previousUserId != authData.user.id) {
+                    database.clearAllTables()
+                    safFolderManager.disconnectFolder()
+                }
                 prefsManager.saveAuthData(authData.accessToken, authData.refreshToken, authData.user)
                 Resource.Success(authData)
             } else {
@@ -36,6 +43,9 @@ class AuthRepository(
             val response = apiService.register(RegisterRequest(email, password, name))
             if (response.isSuccessful && response.body()?.success == true) {
                 val authData = response.body()!!.data!!
+                // Brand new account must always start cleanly with zero local photos, folder grants, or streaks
+                database.clearAllTables()
+                safFolderManager.disconnectFolder()
                 prefsManager.saveAuthData(authData.accessToken, authData.refreshToken, authData.user)
                 Resource.Success(authData)
             } else {
@@ -86,6 +96,7 @@ class AuthRepository(
                 // Ignore network failure when revoking token on server
             } finally {
                 prefsManager.clearAuthData()
+                safFolderManager.disconnectFolder()
                 try {
                     database.clearAllTables()
                 } catch (_: Exception) {

@@ -107,7 +107,7 @@ fun NonDatedScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "Delete individual screenshots or clear an entire category with one tap. Android always asks for your confirmation first.",
+                text = "Delete individual photos or clear an entire category with one tap. Android always asks for your confirmation first.",
                 style = Supporting14,
                 color = SnapTaskColors.TextSecondary,
                 modifier = Modifier.fillMaxWidth(),
@@ -272,7 +272,7 @@ private fun RetentionTimeline() {
         TimelineEvent(
             date = "DELETE",
             title = "Delete entire category",
-            body = "Each category card features a Delete button to remove all its screenshots at once.",
+            body = "Each category card features a Delete button to remove all its photos at once.",
         )
         TimelineEvent(
             date = "CONFIRM",
@@ -343,7 +343,7 @@ private fun InformationNote() {
             modifier = Modifier.size(18.dp),
         )
         Text(
-            text = "Full control: no screenshots are ever deleted automatically without your explicit action.",
+            text = "Full control: no photos are ever deleted automatically without your explicit action.",
             style = NoteText,
             color = SnapTaskColors.GoldenYellowLight,
             modifier = Modifier.weight(1f),

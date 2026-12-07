@@ -40,7 +40,7 @@ fun CleanupResultScreen(
     val motivationalMsg = if (deletedCount > 0) {
         "Awesome job! Your phone gallery is lighter, cleaner, and clutter-free."
     } else {
-        "All 5 screenshots carefully reviewed and kept! Your gallery is safe and organized."
+        "All 5 photos carefully reviewed and kept! Your folder is safe and organized."
     }
 
     DoodleBackground(modifier = modifier) {

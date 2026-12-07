@@ -1,10 +1,7 @@
 package com.example.snaptask
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,7 +16,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import com.example.snaptask.ui.components.formatFileSize
@@ -140,11 +136,15 @@ fun SnapTaskApp() {
 
     val screenshotViewModel: ScreenshotViewModel = viewModel(
         factory = ScreenshotViewModel.Factory(
+            context,
             app.container.screenshotRepository,
             app.container.ocrProcessor,
         )
     )
     val scanState by screenshotViewModel.uiState.collectAsState()
+    val previewState by screenshotViewModel.previewState.collectAsState()
+    val selectedFolderUri by screenshotViewModel.selectedFolderUri.collectAsState()
+    val selectedFolderName by screenshotViewModel.selectedFolderName.collectAsState()
     val allScreenshots by screenshotViewModel.allScreenshots.collectAsState()
     val trashedScreenshots by screenshotViewModel.trashedScreenshots.collectAsState()
     val totalCount by screenshotViewModel.totalCount.collectAsState()
@@ -181,6 +181,7 @@ fun SnapTaskApp() {
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
     var selectedScreenshotId by rememberSaveable { mutableStateOf<Long?>(null) }
     var isIntroFromSettings by rememberSaveable { mutableStateOf(false) }
+    var isPostSignupOnboarding by rememberSaveable { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -266,48 +267,9 @@ fun SnapTaskApp() {
         screen = Screen.DeleteConfirmation
     }
 
-    fun requiredPhotoPermissions(): Array<String> {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            arrayOf(
-                Manifest.permission.READ_MEDIA_IMAGES,
-                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
-        } else {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-    }
-
-    fun hasPhotoPermission(): Boolean {
-        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Manifest.permission.READ_MEDIA_IMAGES
-        } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        val granted = ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
-        val partial = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
-        } else false
-        return granted || partial
-    }
-
-    val scanPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        if (results.values.any { it } || hasPhotoPermission()) {
-            screen = Screen.ScreenshotScanning
-        } else {
-            screen = Screen.AccessRecovery
-        }
-    }
-
     fun onStartScanFlow() {
-        if (hasPhotoPermission()) {
-            screen = Screen.ScreenshotScanning
-        } else {
-            scanPermissionLauncher.launch(requiredPhotoPermissions())
-        }
+        screenshotViewModel.loadFolderPreview()
+        screen = Screen.GalleryPermission
     }
 
     fun dismissScannedScreenshots() {
@@ -337,7 +299,10 @@ fun SnapTaskApp() {
     }
 
     fun logout() {
+        isPostSignupOnboarding = false
+        app.container.gameRepository.resetStreakState()
         authViewModel.logout()
+        screenshotViewModel.refresh()
         screen = Screen.Welcome
     }
 
@@ -359,14 +324,14 @@ fun SnapTaskApp() {
         Screen.Welcome -> {
             WelcomeScreen(
                 onGetStarted = {
-                    if (!authState.hasSeenIntro) {
-                        isIntroFromSettings = false
-                        screen = Screen.Onboarding
-                    } else {
-                        screen = Screen.CreateAccount
-                    }
+                    isIntroFromSettings = false
+                    authViewModel.clearError()
+                    screen = Screen.CreateAccount
                 },
-                onLogin = { screen = Screen.Login },
+                onLogin = {
+                    authViewModel.clearError()
+                    screen = Screen.Login
+                },
             )
         }
 
@@ -375,7 +340,10 @@ fun SnapTaskApp() {
             LoginScreen(
                 onBack = { screen = Screen.Welcome },
                 onLoginSuccess = { screen = Screen.HomeDashboard },
-                onNavigateToCreateAccount = { screen = Screen.CreateAccount },
+                onNavigateToCreateAccount = {
+                    authViewModel.clearError()
+                    screen = Screen.CreateAccount
+                },
                 isLoading = authState.isLoading,
                 errorMessage = authState.error,
                 onLogin = { email, password ->
@@ -383,7 +351,14 @@ fun SnapTaskApp() {
                 },
             )
             LaunchedEffect(authState.isLoggedIn) {
-                if (authState.isLoggedIn) screen = Screen.HomeDashboard
+                if (authState.isLoggedIn) {
+                    isPostSignupOnboarding = false
+                    screenshotViewModel.refresh()
+                    gameViewModel.refreshStreak()
+                    combinedGameViewModel.loadStreak()
+                    homeViewModel.loadDashboard()
+                    screen = Screen.HomeDashboard
+                }
             }
         }
 
@@ -391,8 +366,15 @@ fun SnapTaskApp() {
             BackHandler { screen = Screen.Welcome }
             CreateAccountScreen(
                 onBack = { screen = Screen.Welcome },
-                onAccountCreated = { screen = Screen.ProfileSetup },
-                onNavigateToLogin = { screen = Screen.Login },
+                onAccountCreated = {
+                    isPostSignupOnboarding = true
+                    isIntroFromSettings = false
+                    screen = Screen.ProfileSetup
+                },
+                onNavigateToLogin = {
+                    authViewModel.clearError()
+                    screen = Screen.Login
+                },
                 isLoading = authState.isLoading,
                 errorMessage = authState.error,
                 onRegister = { name, email, password ->
@@ -400,7 +382,16 @@ fun SnapTaskApp() {
                 },
             )
             LaunchedEffect(authState.isLoggedIn) {
-                if (authState.isLoggedIn) screen = Screen.ProfileSetup
+                if (authState.isLoggedIn) {
+                    isPostSignupOnboarding = true
+                    isIntroFromSettings = false
+                    app.container.gameRepository.resetStreakState()
+                    screenshotViewModel.refresh()
+                    gameViewModel.refreshStreak()
+                    combinedGameViewModel.loadStreak()
+                    homeViewModel.loadDashboard()
+                    screen = Screen.ProfileSetup
+                }
             }
         }
 
@@ -409,25 +400,39 @@ fun SnapTaskApp() {
             ProfileSetupScreen(
                 onBack = { /* blocked */ },
                 onProfileSaved = {
-                    authViewModel.setOnboardingDone()
-                    screen = Screen.HomeDashboard
+                    if (isPostSignupOnboarding) {
+                        screen = Screen.Onboarding
+                    } else {
+                        authViewModel.setOnboardingDone()
+                        screen = Screen.HomeDashboard
+                    }
                 },
                 onSkip = {
-                    authViewModel.setOnboardingDone()
-                    screen = Screen.HomeDashboard
+                    if (isPostSignupOnboarding) {
+                        screen = Screen.Onboarding
+                    } else {
+                        authViewModel.setOnboardingDone()
+                        screen = Screen.HomeDashboard
+                    }
                 },
             )
         }
 
         Screen.Onboarding -> {
             BackHandler {
-                if (isIntroFromSettings) screen = Screen.Settings
-                else screen = Screen.Welcome
+                when {
+                    isIntroFromSettings -> screen = Screen.Settings
+                    isPostSignupOnboarding -> screen = Screen.ProfileSetup
+                    else -> screen = Screen.Welcome
+                }
             }
             OnboardingScreen(
                 onBack = {
-                    if (isIntroFromSettings) screen = Screen.Settings
-                    else screen = Screen.Welcome
+                    when {
+                        isIntroFromSettings -> screen = Screen.Settings
+                        isPostSignupOnboarding -> screen = Screen.ProfileSetup
+                        else -> screen = Screen.Welcome
+                    }
                 },
                 onHowItWorks = { screen = Screen.HowDated },
             )
@@ -447,10 +452,14 @@ fun SnapTaskApp() {
                 onBack = { screen = Screen.HowDated },
                 onChooseAccess = {
                     authViewModel.setIntroSeen()
-                    if (isIntroFromSettings) {
-                        screen = Screen.Settings
-                    } else {
-                        screen = Screen.CreateAccount
+                    when {
+                        isIntroFromSettings -> screen = Screen.Settings
+                        isPostSignupOnboarding -> {
+                            isPostSignupOnboarding = false
+                            authViewModel.setOnboardingDone()
+                            screen = Screen.HomeDashboard
+                        }
+                        else -> screen = Screen.CreateAccount
                     }
                 },
             )
@@ -460,8 +469,16 @@ fun SnapTaskApp() {
             BackHandler { screen = Screen.HomeDashboard }
             GalleryPermissionScreen(
                 onBack = { screen = Screen.HomeDashboard },
-                onAllow = { screen = Screen.ScreenshotScanning },
-                onDontAllow = { screen = Screen.AccessRecovery },
+                previewState = previewState,
+                selectedFolderName = selectedFolderName,
+                selectedFolderUri = selectedFolderUri,
+                onFolderPicked = { uri -> screenshotViewModel.onFolderPicked(uri) },
+                onStartClassification = { screen = Screen.ScreenshotScanning },
+                onDisconnectFolder = {
+                    screenshotViewModel.disconnectFolder {
+                        homeViewModel.loadDashboard()
+                    }
+                },
             )
         }
 
@@ -772,6 +789,16 @@ fun SnapTaskApp() {
                 onBack = { screen = Screen.Settings },
                 onOpenPrivacyPolicy = { screen = Screen.Settings },
                 onTabSelected = ::handleBottomTab,
+                selectedFolderName = selectedFolderName,
+                onSelectFolder = ::onStartScanFlow,
+                onDisconnectFolder = {
+                    screenshotViewModel.disconnectFolder {
+                        homeViewModel.loadDashboard()
+                    }
+                },
+                onClearLocalData = {
+                    dismissScannedScreenshots()
+                },
             )
         }
 

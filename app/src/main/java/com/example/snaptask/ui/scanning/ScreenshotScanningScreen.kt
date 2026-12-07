@@ -148,17 +148,18 @@ fun ScreenshotScanningScreen(
                 )
 
                 ScanningDetailsCard(
+                    folderName = scanUiState.folderName,
                     totalFound = scanUiState.totalCount,
-                    uploaded = scanUiState.uploadedCount,
-                    failed = scanUiState.failedCount,
+                    classified = scanUiState.classifiedCount,
+                    skipped = scanUiState.skippedCount,
                     remaining = scanUiState.remainingCount,
                 )
 
                 SnapTaskInfoNote(
                     text = if (scanUiState.totalCount > 0)
-                        "Processing & uploading ${scanUiState.totalCount} actual screenshots to your library."
+                        "Processing & classifying ${scanUiState.totalCount} photos on-device."
                     else
-                        "Scanning device storage for real screenshots..."
+                        "Reading selected folder for photos..."
                 )
 
                 Spacer(Modifier.weight(1f))
@@ -290,7 +291,7 @@ private fun ProgressCard(current: Int, total: Int, progress: Float, statusText: 
         }
 
         Text(
-            text = if (statusText.isNotBlank()) statusText else "Processing & categorizing screenshots...",
+            text = if (statusText.isNotBlank()) statusText else "Processing & categorizing photos...",
             style = ProgressStatus,
             color = SnapTaskColors.TextSecondary,
             modifier = Modifier.fillMaxWidth(),
@@ -300,9 +301,10 @@ private fun ProgressCard(current: Int, total: Int, progress: Float, statusText: 
 
 @Composable
 private fun ScanningDetailsCard(
+    folderName: String,
     totalFound: Int,
-    uploaded: Int,
-    failed: Int,
+    classified: Int,
+    skipped: Int,
     remaining: Int,
 ) {
     val shape = RoundedCornerShape(20.dp)
@@ -317,18 +319,18 @@ private fun ScanningDetailsCard(
     ) {
         DetailRow(
             icon = R.drawable.ic_check,
-            title = "Screenshots detected: $totalFound",
-            subtitle = "From your device gallery MediaStore",
+            title = "Images found: $totalFound",
+            subtitle = if (folderName.isNotBlank()) "From selected SAF folder \"$folderName\"" else "From your selected SAF folder",
         )
         DetailRow(
             icon = R.drawable.ic_scan_line,
-            title = "Upload status: $uploaded uploaded · $failed failed",
-            subtitle = "$remaining screenshots remaining to sync",
+            title = "On-device AI: $classified classified · $skipped skipped",
+            subtitle = "$remaining photos remaining locally (zero network)",
         )
         DetailRow(
             icon = R.drawable.ic_sparkles_accent,
-            title = "AI on-device categorization",
-            subtitle = "Classifying into 10 dedicated categories",
+            title = "Offline ML model + ML Kit OCR",
+            subtitle = "Zero images or OCR text ever leave this device",
         )
     }
 }

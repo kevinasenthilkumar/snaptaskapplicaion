@@ -105,7 +105,7 @@ fun CleanupSuccessScreen(
                     color = SnapTaskColors.TextPrimary,
                 )
                 Text(
-                    text = "6 screenshots moved to Recently deleted. The useful things are still right here.",
+                    text = "6 photos moved to Recently deleted. The useful things are still right here.",
                     style = Body,
                     color = SnapTaskColors.TextSecondary,
                 )
@@ -127,7 +127,7 @@ fun CleanupSuccessScreen(
                     ) {
                         Column {
                             Text(text = "6", style = inter(32.sp), color = SnapTaskColors.Burgundy)
-                            Text(text = "Screenshots cleared", style = inter(12.sp), color = SnapTaskColors.TextSecondary)
+                            Text(text = "Photos cleared", style = inter(12.sp), color = SnapTaskColors.TextSecondary)
                         }
                         Column {
                             Text(text = "122", style = inter(32.sp), color = SnapTaskColors.Burgundy)
@@ -142,7 +142,7 @@ fun CleanupSuccessScreen(
                 }
 
                 Text(
-                    text = "Changed your mind? Restore these screenshots until 15 Nov 2026.",
+                    text = "Changed your mind? Restore these photos until 15 Nov 2026.",
                     style = Body,
                     color = SnapTaskColors.TextSecondary,
                 )

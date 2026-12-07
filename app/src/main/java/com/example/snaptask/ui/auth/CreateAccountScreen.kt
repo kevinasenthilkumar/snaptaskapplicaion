@@ -142,7 +142,7 @@ fun CreateAccountScreen(
             )
 
             Text(
-                text = "Let's get your screenshots working for you.",
+                text = "Let's get your photos working for you.",
                 style = SnapTaskType.Body,
                 color = SnapTaskColors.TextSecondary,
             )

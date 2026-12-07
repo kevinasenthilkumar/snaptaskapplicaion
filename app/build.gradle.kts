@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
@@ -68,6 +68,8 @@ dependencies {
     implementation(libs.room.ktx)
     // ML Kit Text Recognition
     implementation(libs.play.services.mlkit.text.recognition)
+    // Storage Access Framework (SAF) DocumentFile traversal
+    implementation(libs.androidx.documentfile)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

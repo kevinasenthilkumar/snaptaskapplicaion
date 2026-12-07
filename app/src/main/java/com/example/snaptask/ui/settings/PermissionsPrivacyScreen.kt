@@ -71,6 +71,10 @@ fun PermissionsPrivacyScreen(
     onBack: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onTabSelected: (BottomTab) -> Unit,
+    selectedFolderName: String? = null,
+    onSelectFolder: () -> Unit = {},
+    onDisconnectFolder: () -> Unit = {},
+    onClearLocalData: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var aiOrgChecked by remember { mutableStateOf(true) }
@@ -108,13 +112,26 @@ fun PermissionsPrivacyScreen(
                 ) {
                     PermissionNavRow(
                         icon = R.drawable.ic_nav_library,
-                        title = "Photos & videos",
-                        subtitle = "Selected screenshots only · Manage access",
+                        title = "Photo Folder (SAF)",
+                        subtitle = if (selectedFolderName != null) {
+                            "Connected: $selectedFolderName · Tap to manage or preview"
+                        } else {
+                            "No folder connected · Tap to choose a folder"
+                        },
+                        onClick = onSelectFolder,
                     )
+                    if (selectedFolderName != null) {
+                        PermissionNavRow(
+                            icon = R.drawable.ic_trash,
+                            title = "Disconnect selected folder",
+                            subtitle = "Revoke persisted SAF access & clear local index",
+                            onClick = onDisconnectFolder,
+                        )
+                    }
                     PermissionNavRow(
                         icon = R.drawable.ic_bell,
                         title = "Notifications",
-                        subtitle = "Not enabled on this device · Open settings",
+                        subtitle = "Optional reminder preferences on this device",
                     )
                 }
 
@@ -131,7 +148,7 @@ fun PermissionsPrivacyScreen(
                 ) {
                     SwitchRow(
                         title = "AI organization",
-                        subtitle = "Allow reading screenshot text to suggest categories and dates.",
+                        subtitle = "Allow reading photo text on-device to suggest categories and dates.",
                         checked = aiOrgChecked,
                         onCheckedChange = { aiOrgChecked = it },
                     )
@@ -144,11 +161,12 @@ fun PermissionsPrivacyScreen(
                     PermissionNavRow(
                         icon = R.drawable.ic_trash,
                         title = "Clear AI organization data",
-                        subtitle = "Remove extracted text and categories, not photos.",
+                        subtitle = "Remove local categories and history, never your photos.",
+                        onClick = onClearLocalData,
                     )
                 }
 
-                SnapTaskInfoNote(text = "Access, deletion and notification scheduling require the Android app. These screens are design previews only.")
+                SnapTaskInfoNote(text = "SnapTask processes images strictly inside your selected SAF folder on-device. No photos, URIs, or OCR text ever leave this device.")
 
                 SnapTaskSecondaryButton(
                     label = "Privacy policy",
@@ -156,7 +174,7 @@ fun PermissionsPrivacyScreen(
                 )
 
                 Text(
-                    text = "Revoke photo access anytime in Android Settings.",
+                    text = "You can disconnect the selected SAF folder at any time above.",
                     style = SnapTaskType.Caption,
                     color = SnapTaskColors.TextSecondary,
                     textAlign = TextAlign.Center,
@@ -224,9 +242,14 @@ private fun PermissionNavRow(
     icon: Int,
     title: String,
     subtitle: String,
+    onClick: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+            ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

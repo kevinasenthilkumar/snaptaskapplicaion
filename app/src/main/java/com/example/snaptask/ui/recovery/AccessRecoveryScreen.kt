@@ -91,16 +91,16 @@ fun AccessRecoveryScreen(
                     .padding(start = 24.dp, end = 24.dp, top = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                StatusBadge(label = "Access not granted")
+                StatusBadge(label = "No folder selected")
 
                 Text(
-                    text = "Let’s let your\nscreenshots in.",
+                    text = "Select a photo\nfolder to scan.",
                     style = Heading,
                     color = SnapTaskColors.TextPrimary,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "SnapTask only needs photo access when you tap Scan My Screenshots so it can read screenshot text and sort them into folders. Nothing is scanned automatically or deleted from your gallery.",
+                    text = "SnapTask uses Android Storage Access Framework (SAF) and never requests full gallery access. Pick only the folder you want to organize on-device.",
                     style = Supporting,
                     color = SnapTaskColors.TextSecondary,
                     modifier = Modifier.fillMaxWidth(),
@@ -108,16 +108,16 @@ fun AccessRecoveryScreen(
 
                 Emblem()
                 PreferenceCard()
-                SnapTaskInfoNote(text = "If permission was denied, tap Try again below to re-open the prompt, or enable Photos access in Android Settings.")
+                SnapTaskInfoNote(text = "Tap Select Photo Folder below to pick a folder cleanly. You can disconnect folder access anytime.")
 
                 Spacer(Modifier.weight(1f))
 
                 SnapTaskPrimaryButton(
-                    label = "Try again",
+                    label = "Select Photo Folder",
                     onClick = onChooseScreenshots,
                 )
                 SnapTaskSecondaryButton(
-                    label = "Open Android Settings",
+                    label = "App Info & Settings",
                     onClick = onOpenSettings,
                 )
             }
@@ -145,7 +145,7 @@ private fun RecoveryAppBar(onBack: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onBack),
         )
         Text(
-            text = "Screenshot access",
+            text = "Photo folder access",
             style = SnapTaskType.AppBarTitle,
             color = SnapTaskColors.Burgundy,
         )
@@ -216,13 +216,13 @@ private fun PreferenceCard() {
     ) {
         PreferenceRow(
             icon = R.drawable.ic_choose_screenshots,
-            title = "Choose selected screenshots",
-            subtitle = "Use limited access instead of your full library.",
+            title = "Pick a single folder (SAF)",
+            subtitle = "No broad gallery permission is requested.",
         )
         PreferenceRow(
             icon = R.drawable.ic_update_permissions,
-            title = "Update Android permissions",
-            subtitle = "Settings → Apps → SnapTask → Photos and videos",
+            title = "100% Offline & On-Device",
+            subtitle = "OCR & AI model inference never leave your phone.",
         )
     }
 }

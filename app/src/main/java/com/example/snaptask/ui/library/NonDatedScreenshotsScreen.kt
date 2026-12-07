@@ -105,12 +105,12 @@ fun NonDatedScreenshotsScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    text = "Non-dated screenshots",
+                    text = "Non-dated photos",
                     style = Heading,
                     color = SnapTaskColors.TextPrimary,
                 )
                 Text(
-                    text = "${filteredItems.size} screenshots · general items without event dates",
+                    text = "${filteredItems.size} photos · general items without event dates",
                     style = Subtitle,
                     color = SnapTaskColors.TextSecondary,
                 )
@@ -139,9 +139,9 @@ fun NonDatedScreenshotsScreen(
                             contentDescription = null,
                             modifier = Modifier.size(48.dp),
                         )
-                        Text("No non-dated screenshots found", style = SnapTaskType.Body, color = SnapTaskColors.TextPrimary)
+                        Text("No non-dated photos found", style = SnapTaskType.Body, color = SnapTaskColors.TextPrimary)
                         Text(
-                            "Screenshots without specific event dates will appear here.",
+                            "Photos without specific event dates will appear here.",
                             style = SnapTaskType.Caption,
                             color = SnapTaskColors.TextSecondary,
                             textAlign = TextAlign.Center,

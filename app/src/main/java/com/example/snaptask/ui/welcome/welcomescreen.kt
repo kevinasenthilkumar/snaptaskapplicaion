@@ -87,7 +87,7 @@ fun WelcomeScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "Meet SnapTask. Your screenshots, neatly organized by AI and ready for what's next.",
+                text = "Meet SnapTask. Your photos, neatly organized by AI and ready for what's next.",
                 style = SnapTaskType.Body,
                 color = SnapTaskColors.TextSecondary,
                 modifier = Modifier.fillMaxWidth(),

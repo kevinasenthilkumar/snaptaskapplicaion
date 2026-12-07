@@ -212,7 +212,7 @@ fun SettingsScreen(
                     NavRow(
                         icon = R.drawable.ic_info,
                         title = "How it works",
-                        subtitle = "Categorization & screenshot cleanup guide",
+                        subtitle = "Categorization & photo cleanup guide",
                         onClick = onOpenHowItWorks,
                     )
                 }

@@ -99,7 +99,7 @@ fun RecentlyDeletedScreen(
             ) {
                 Text(text = "A little safety net.", style = Heading, color = SnapTaskColors.TextPrimary)
                 Text(
-                    text = "${trashedItems.size} screenshots · ${formatFileSize(totalBytes)} in recovery",
+                    text = "${trashedItems.size} photos · ${formatFileSize(totalBytes)} in recovery",
                     style = Subtitle,
                     color = SnapTaskColors.TextSecondary,
                 )
@@ -162,7 +162,7 @@ fun RecentlyDeletedScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "No recently deleted screenshots in recovery.",
+                            text = "No recently deleted photos in recovery.",
                             style = Subtitle,
                             color = SnapTaskColors.TextSecondary,
                             textAlign = TextAlign.Center,

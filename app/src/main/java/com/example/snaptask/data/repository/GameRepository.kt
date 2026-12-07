@@ -23,11 +23,15 @@ class GameRepository(
     private val _streakState = MutableStateFlow(GameStreak(0, 0, null))
     val streakState: StateFlow<GameStreak> = _streakState.asStateFlow()
 
+    fun resetStreakState() {
+        _streakState.value = GameStreak(0, 0, null)
+    }
+
     suspend fun refreshStreak(): GameStreak = withContext(Dispatchers.IO) {
         val localStreak = database.getGameStreak()
         _streakState.value = localStreak
 
-        // In background attempt to fetch remote streak if available
+        // Attempt to sync streak for the currently authenticated user if available
         try {
             val response = apiService.getGameStreak()
             if (response.isSuccessful && response.body()?.data != null) {
@@ -37,7 +41,7 @@ class GameRepository(
                     longestStreak = data.longestStreak,
                     lastCompletedDate = data.lastCompletedDate
                 )
-                if (remoteStreak.currentStreak >= localStreak.currentStreak) {
+                if (localStreak.lastCompletedDate == null || remoteStreak.currentStreak >= localStreak.currentStreak) {
                     _streakState.value = remoteStreak
                 }
             }
@@ -69,22 +73,10 @@ class GameRepository(
         database.recordCleanupDecision(
             sessionId = sessionId,
             uri = screenshot.contentUri,
-            screenshotId = screenshot.backendId ?: screenshot.id,
+            screenshotId = screenshot.id,
             decision = CleanupDecisionType.KEEP,
             status = DecisionOperationStatus.SUCCESS
         )
-
-        try {
-            apiService.recordCleanupDecision(
-                CleanupDecisionRequest(
-                    sessionId = sessionId,
-                    screenshotId = screenshot.backendId,
-                    localUri = screenshot.contentUri,
-                    decision = "KEEP",
-                    operationStatus = "SUCCESS"
-                )
-            )
-        } catch (_: Exception) {}
     }
 
     suspend fun recordDeleteDecision(
@@ -95,22 +87,10 @@ class GameRepository(
         database.recordCleanupDecision(
             sessionId = sessionId,
             uri = screenshot.contentUri,
-            screenshotId = screenshot.backendId ?: screenshot.id,
+            screenshotId = screenshot.id,
             decision = CleanupDecisionType.DELETE,
             status = status
         )
-
-        try {
-            apiService.recordCleanupDecision(
-                CleanupDecisionRequest(
-                    sessionId = sessionId,
-                    screenshotId = screenshot.backendId,
-                    localUri = screenshot.contentUri,
-                    decision = "DELETE",
-                    operationStatus = status.name
-                )
-            )
-        } catch (_: Exception) {}
     }
 
     suspend fun completeCleanupSession(sessionId: Long): GameStreak = withContext(Dispatchers.IO) {

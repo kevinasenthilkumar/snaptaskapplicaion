@@ -103,7 +103,7 @@ fun CleanupInProgressScreen(
                     color = SnapTaskColors.TextPrimary,
                 )
                 Text(
-                    text = "Moving the selected screenshots to Recently deleted. Your kept items stay safe.",
+                    text = "Moving the selected photos to Recently deleted. Your kept items stay safe.",
                     style = Body,
                     color = SnapTaskColors.TextSecondary,
                 )

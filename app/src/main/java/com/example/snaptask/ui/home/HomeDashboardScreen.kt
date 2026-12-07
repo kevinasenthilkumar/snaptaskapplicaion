@@ -153,7 +153,7 @@ fun HomeDashboardScreen(
                         color = SnapTaskColors.Burgundy,
                     )
                     Text(
-                        text = if (totalCount > 0) "$totalCount screenshots organized." else "A little lighter today.",
+                        text = if (totalCount > 0) "$totalCount photos organized." else "A little lighter today.",
                         style = Headline,
                         color = SnapTaskColors.TextPrimary,
                     )
@@ -242,14 +242,14 @@ fun HomeDashboardScreen(
             containerColor = SnapTaskColors.DarkCard,
             title = {
                 Text(
-                    text = "Dismiss scanned screenshots?",
+                    text = "Dismiss scanned photos?",
                     style = SectionTitle,
                     color = SnapTaskColors.TextPrimary,
                 )
             },
             text = {
                 Text(
-                    text = "This removes all scanned screenshots from SnapTask folders, categories, and cached copies. Original photos in your phone gallery remain untouched.",
+                    text = "This removes all scanned photos from SnapTask folders, categories, and cached copies. Original photos in your phone gallery remain untouched.",
                     style = ActionBody,
                     color = SnapTaskColors.TextSecondary,
                 )
@@ -322,12 +322,12 @@ private fun EmptyStateCard(onScan: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = "No screenshots yet",
+            text = "No photos yet",
             style = ActionTitle,
             color = SnapTaskColors.TextPrimary,
         )
         Text(
-            text = "Your library is waiting to be organized. Scan your screenshots to classify them into clean categories.",
+            text = "Choose a folder via Android's folder picker to preview images and classify them 100% offline on-device.",
             style = ActionBody,
             color = SnapTaskColors.TextSecondary,
         )
@@ -343,7 +343,7 @@ private fun EmptyStateCard(onScan: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Scan My Screenshots",
+                text = "Select Folder",
                 style = ActionTitle.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
                 color = SnapTaskColors.TextDark,
             )
@@ -374,7 +374,7 @@ private fun ScanAgainBar(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = "$totalCount screenshots · $totalSizeFormatted",
+                text = "$totalCount photos · $totalSizeFormatted",
                 style = RecordTitle,
                 color = SnapTaskColors.TextPrimary,
             )
@@ -482,7 +482,7 @@ private fun CategoryCard(
                         color = SnapTaskColors.TextDark,
                     )
                     Text(
-                        text = "$count screenshot${if (count > 1) "s" else ""} · $sizeFormatted",
+                        text = "$count photo${if (count > 1) "s" else ""} · $sizeFormatted",
                         style = RecordMeta,
                         color = SnapTaskColors.TextDarkSecondary,
                     )
@@ -584,7 +584,7 @@ private fun CombinedGameChallengeCard(
 
         // Title
         Text(
-            text = "🔥 5 screenshots. Your decisions.",
+            text = "🔥 5 photos. Your decisions.",
             style = ActionTitle.copy(fontSize = 20.sp, lineHeight = 26.sp),
             color = SnapTaskColors.TextDark,
             fontWeight = FontWeight.Bold,
@@ -592,7 +592,7 @@ private fun CombinedGameChallengeCard(
 
         // Description
         Text(
-            text = "Play a fun picture puzzle and then challenge yourself to clean up five screenshots from your gallery.",
+            text = "Play a fun picture puzzle and then challenge yourself to clean up five photos from your folder.",
             style = ActionBody,
             color = SnapTaskColors.TextDarkSecondary,
         )

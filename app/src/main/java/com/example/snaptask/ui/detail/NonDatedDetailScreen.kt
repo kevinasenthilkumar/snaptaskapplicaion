@@ -141,7 +141,7 @@ fun NonDatedDetailScreen(
                 }
 
                 Text(
-                    text = screenshot?.displayName ?: "Screenshot details",
+                    text = screenshot?.displayName ?: "Photo details",
                     style = Heading,
                     color = SnapTaskColors.TextPrimary
                 )
@@ -172,7 +172,7 @@ fun NonDatedDetailScreen(
                         title = "Category · ${screenshot?.category ?: "Shopping"}",
                         subtitle = if (!screenshot?.ocrText.isNullOrBlank())
                             screenshot!!.ocrText!!.take(80).replace("\n", " ")
-                        else "No date found in screenshot",
+                        else "No date found in photo",
                         actionIcon = R.drawable.ic_chevron_right,
                     )
                     DetailRow(
@@ -263,7 +263,7 @@ private fun DetailAppBar(onBack: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onBack),
         )
         Text(
-            text = "Screenshot details",
+            text = "Photo details",
             style = SnapTaskType.AppBarTitle,
             color = SnapTaskColors.Burgundy,
         )

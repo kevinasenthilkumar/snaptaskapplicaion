@@ -1,139 +1,50 @@
 package com.example.snaptask.data.cleaner
 
-import android.app.RecoverableSecurityException
 import android.content.Context
-import android.media.MediaScannerConnection
 import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
+import androidx.documentfile.provider.DocumentFile
 import com.example.snaptask.data.repository.ScreenshotRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
+/**
+ * Local SAF-compatible media cleanup handler.
+ * Operates strictly on the user-selected SAF folder URIs and app-private SQLite,
+ * without touching MediaStore gallery queries or sending network deletion calls.
+ */
 class MediaCleaner(
     private val context: Context,
     private val repository: ScreenshotRepository,
 ) {
+    /**
+     * SAF documents live inside the user-selected folder and are trashed in SnapTask's
+     * local database first (recoverable inside Recently Deleted before permanent deletion).
+     */
     fun requestTrash(
         uris: List<Uri>,
         launcher: ActivityResultLauncher<IntentSenderRequest>,
-    ): Boolean {
-        if (uris.isEmpty()) return false
-
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                val pendingIntent = MediaStore.createTrashRequest(
-                    context.contentResolver,
-                    uris,
-                    true
-                )
-                val request = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
-                launcher.launch(request)
-                true
-            } catch (e: Exception) {
-                false
-            }
-        } else {
-            var allDeleted = true
-            for (uri in uris) {
-                try {
-                    context.contentResolver.delete(uri, null, null)
-                } catch (_: Exception) {
-                    allDeleted = false
-                }
-            }
-            allDeleted
-        }
-    }
+    ): Boolean = false
 
     fun requestRestore(
         uris: List<Uri>,
         launcher: ActivityResultLauncher<IntentSenderRequest>,
-    ): Boolean {
-        if (uris.isEmpty()) return false
-
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                val pendingIntent = MediaStore.createTrashRequest(
-                    context.contentResolver,
-                    uris,
-                    false
-                )
-                val request = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
-                launcher.launch(request)
-                true
-            } catch (e: Exception) {
-                false
-            }
-        } else {
-            false
-        }
-    }
+    ): Boolean = false
 
     fun requestPermanentDelete(
         uris: List<Uri>,
         launcher: ActivityResultLauncher<IntentSenderRequest>,
-    ): Boolean {
-        if (uris.isEmpty()) return false
-
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                val pendingIntent = MediaStore.createDeleteRequest(
-                    context.contentResolver,
-                    uris
-                )
-                val request = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
-                launcher.launch(request)
-                true
-            } catch (e: Exception) {
-                false
-            }
-        } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
-            // Android 10 (API 29) throws RecoverableSecurityException on media owned by other apps
-            var launched = false
-            for (uri in uris) {
-                try {
-                    val count = context.contentResolver.delete(uri, null, null)
-                    if (count > 0) launched = true
-                } catch (secEx: SecurityException) {
-                    if (secEx is RecoverableSecurityException) {
-                        val intentSender = secEx.userAction.actionIntent.intentSender
-                        val request = IntentSenderRequest.Builder(intentSender).build()
-                        launcher.launch(request)
-                        launched = true
-                        break
-                    }
-                } catch (_: Exception) {}
-            }
-            launched
-        } else {
-            var allDeleted = true
-            for (uri in uris) {
-                try {
-                    context.contentResolver.delete(uri, null, null)
-                } catch (_: Exception) {
-                    allDeleted = false
-                }
-            }
-            allDeleted
-        }
-    }
+    ): Boolean = false
 
     suspend fun onTrashConfirmed(ids: List<Long>) = withContext(Dispatchers.IO) {
         repository.database.markAsTrashed(ids)
-        for (id in ids) {
-            try {
-                repository.deleteScreenshot(id)
-            } catch (_: Exception) {}
-        }
+        repository.refreshFromDb()
     }
 
     suspend fun onPermanentDeleteConfirmed(
         uris: List<Uri> = emptyList(),
-        ids: List<Long>
+        ids: List<Long>,
     ) = withContext(Dispatchers.IO) {
         val targetUris = if (uris.isNotEmpty()) {
             uris
@@ -143,37 +54,16 @@ class MediaCleaner(
             }
         }
 
-        // 1. Physically delete from MediaStore / ContentResolver (Android Gallery deletion)
+        // Delete explicitly confirmed documents via SAF DocumentFile (within user-authorized folder only)
         for (uri in targetUris) {
             try {
-                context.contentResolver.delete(uri, null, null)
-            } catch (e: Exception) {
-                // Fallback direct file deletion if path can be extracted
-                try {
-                    val projection = arrayOf(MediaStore.Images.Media.DATA)
-                    context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val pathIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATA)
-                            if (pathIdx >= 0) {
-                                val path = cursor.getString(pathIdx)
-                                if (!path.isNullOrBlank()) {
-                                    val f = File(path)
-                                    if (f.exists()) f.delete()
-                                    MediaScannerConnection.scanFile(
-                                        context,
-                                        arrayOf(path),
-                                        null,
-                                        null
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } catch (_: Exception) {}
-            }
+                val doc = DocumentFile.fromSingleUri(context, uri)
+                if (doc != null && doc.exists()) {
+                    doc.delete()
+                }
+            } catch (_: Exception) {}
         }
 
-        // 2. Remove permanently from local Room SQLite database and sync with backend
         repository.deletePermanently(ids)
     }
 

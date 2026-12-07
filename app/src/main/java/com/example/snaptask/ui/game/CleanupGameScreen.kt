@@ -82,7 +82,7 @@ fun CleanupGameScreen(
                     }
 
                     Text(
-                        text = "Screenshot ${currentIndex + 1} of $totalCount",
+                        text = "Photo ${currentIndex + 1} of $totalCount",
                         style = SnapTaskType.Headline.copy(fontSize = 18.sp, lineHeight = 22.sp),
                         color = SnapTaskColors.TextPrimary,
                     )
@@ -191,7 +191,7 @@ fun CleanupGameScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "No screenshot available.",
+                            text = "No photo available.",
                             style = SnapTaskType.Body,
                             color = SnapTaskColors.TextSecondary,
                         )
