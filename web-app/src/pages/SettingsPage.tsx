@@ -158,9 +158,9 @@ export function SettingsPage() {
 
                 <div className="flex items-center justify-between gap-4 pt-4">
                   <div>
-                    <p className="text-sm font-medium text-white">Auto-Categorize Uploads</p>
+                    <p className="text-sm font-medium text-white">Auto-Categorize Scans</p>
                     <p className="text-xs text-slate-muted">
-                      Classify manually scanned screenshots with OCR and AI.
+                      Classify manually scanned photos with on-device OCR and AI.
                     </p>
                   </div>
                   <Switch
@@ -172,9 +172,9 @@ export function SettingsPage() {
 
                 <div className="flex items-center justify-between gap-4 pt-4">
                   <div>
-                    <p className="text-sm font-medium text-white">Protect Kept Screenshots</p>
+                    <p className="text-sm font-medium text-white">Protect Kept Photos</p>
                     <p className="text-xs text-slate-muted">
-                      Never recommend Kept screenshots for cleanup.
+                      Never recommend Kept photos for cleanup.
                     </p>
                   </div>
                   <Switch

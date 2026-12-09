@@ -6,9 +6,9 @@ import {
   Brain,
   CheckCircle2,
   Flame,
+  FolderOpen,
   Gamepad2,
   Play,
-  ScanLine,
   Sparkles,
   Trash2,
   Trophy,
@@ -223,12 +223,6 @@ export function DailyGamePage() {
     if (!session || !shot) return
     setActionBusy(true)
     try {
-      await gameService.recordCleanupDecision({
-        session_id: session.id,
-        screenshot_id: shot.id,
-        decision,
-        operation_status: 'SUCCESS',
-      })
       if (decision === 'KEEP') {
         await screenshotService.update(shot.id, { is_kept: true })
         setKeptCount((c) => c + 1)
@@ -363,9 +357,9 @@ export function DailyGamePage() {
                 <Badge tone="gold" icon={<Sparkles className="h-3 w-3" />}>
                   Mode 1 · Keep vs Trash Sprint
                 </Badge>
-                <h2 className="text-lg font-semibold text-white">5-Screenshot Rapid Review</h2>
+                <h2 className="text-lg font-semibold text-white">5-Photo Rapid Review</h2>
                 <p className="text-xs leading-relaxed text-slate-muted">
-                  Review up to 5 active screenshots one by one — Keep important items or move
+                  Review up to 5 active photos one by one — Keep important items or move
                   clutter straight into 30-day Trash.
                 </p>
               </div>
@@ -381,8 +375,8 @@ export function DailyGamePage() {
                 </Button>
               ) : (
                 <Link to={ROUTES.SCAN}>
-                  <Button variant="secondary" size="md" leftIcon={<ScanLine className="h-4 w-4" />}>
-                    Scan Screenshots First
+                  <Button variant="secondary" size="md" leftIcon={<FolderOpen className="h-4 w-4" />}>
+                    Select Folder
                   </Button>
                 </Link>
               )}

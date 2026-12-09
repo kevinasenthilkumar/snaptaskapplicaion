@@ -1,89 +1,109 @@
-# SnapTask Android Architecture & MVVM Integration Guide
+# SnapTask Android Architecture & MVVM Guide
 
 ## 1. Architectural Philosophy
 
-SnapTask follows the official Google Android Architecture recommendations: **Clean Architecture + Unidirectional Data Flow (UDF) + MVVM** using **Jetpack Compose**.
+SnapTask's Android client implements **MVVM + Unidirectional Data Flow (UDF)** using **Jetpack Compose**, manual dependency injection (`AppContainer`), native SQLite (`SQLiteOpenHelper`), DataStore (`PreferencesManager`), Android **Storage Access Framework (SAF)**, and **100% on-device AI classification**.
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                           UI LAYER                              │
-│   Compose Screens (Stateless) ──> StateFlow ──> ViewModels      │
-└────────────────────────────────┬────────────────────────────────┘
-                                 │ Observes Domain Models
-                                 ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                         DOMAIN LAYER                            │
-│   Use Cases (Interactors) ──> Domain Models & Repo Interfaces   │
-└────────────────────────────────┬────────────────────────────────┘
-                                 │ Coordinates Data
-                                 ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                          DATA LAYER                             │
-│   Repository Impls ──> Remote (Retrofit) + Local (Room/DataStore)│
-│   + Background Sync (WorkManager)                               │
-└─────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                                UI LAYER                                 │
+│   Jetpack Compose Screens (HomeDashboard, GalleryPermission / SAF,      │
+│   DatedScreenshots, Detail, Cleanup, CombinedGame, Settings, Auth)      │
+│   Observes StateFlow<UiState> ──> Emits user actions to ViewModels      │
+└────────────────────────────────────┬────────────────────────────────────┘
+                                     │
+                                     ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                            VIEWMODEL LAYER                              │
+│   ScreenshotViewModel · HomeViewModel · AuthViewModel · GameViewModel   │
+│   CombinedGameViewModel · CleanupGameViewModel · PuzzleGameViewModel    │
+│   SettingsViewModel · RemindersViewModel · NotificationsViewModel       │
+└────────────────────────────────────┬────────────────────────────────────┘
+                                     │
+                                     ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                    DATA & ON-DEVICE AI LAYER                            │
+│   ├─ SafFolderManager (OpenDocumentTree + DocumentFile + ContentResolver)│
+│   ├─ LocalOcrProcessor (Bundled ML Kit Text Recognition)                │
+│   ├─ LocalClassifier / OnDeviceModelClassifier (snaptask_classifier_model)│
+│   ├─ MediaCleaner (SAF soft-trash in SQLite & DocumentFile deletion)    │
+│   ├─ AppDatabase (Native SQLiteOpenHelper: local_screenshots + game)    │
+│   ├─ PreferencesManager (AndroidX DataStore auth & onboarding flags)    │
+│   └─ Retrofit ApiService (Auth, Profile, Reminders, Notifications,      │
+│      Settings, Game streaks — NO screenshot uploads or OCR traffic)     │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. Strict Architectural Rules
+## 2. Core Architectural Principles
 
-1. **Compose Screens do not touch Data/Network layers directly**:
-   * Screens only observe `StateFlow<UiState>` exposed by their ViewModel.
-   * User interactions (clicks, toggles, text edits) are emitted upward as strongly-typed events (e.g. `HomeEvent.OnTakeActionClicked`).
+1. **Manual DI Container (`di/AppContainer.kt`)**:
+   - Instantiated once in `SnapTaskApplication`.
+   - Provides `AppDatabase`, `PreferencesManager`, `SafFolderManager`, `LocalOcrProcessor`, `ScreenshotRepository`, `MediaCleaner`, `AuthRepository`, `GameRepository`, `RemindersRepository`, `NotificationsRepository`, `SettingsRepository`, `DatedItemRepository`, and `NonDatedItemRepository`.
+   - `ScreenshotRepository` and `MediaCleaner` intentionally hold **zero** reference to `ApiService`, `Retrofit`, or `OkHttpClient`.
 
-2. **DTOs must never leak into Compose UI**:
-   * Remote Network DTOs (`*Dto.kt`) and Local Room Entities (`*Entity.kt`) are mapped to clean Kotlin Domain Models (`DatedScreenshot`, `NonDatedScreenshot`, `ReminderItem`) before reaching the ViewModel and UI.
+2. **Scoped SAF Access Instead of Broad Gallery Permissions or Photo Picker**:
+   - `AndroidManifest.xml` does **not** declare `READ_MEDIA_IMAGES`, `READ_MEDIA_VISUAL_USER_SELECTED`, or `READ_EXTERNAL_STORAGE`, and the app does not use Android Photo Picker (`PickVisualMedia`) or broad `MediaStore` scanning.
+   - `SafFolderManager` uses `ActivityResultContracts.OpenDocumentTree()` (`ACTION_OPEN_DOCUMENT_TREE`), persists only the user-selected folder URI via `takePersistableUriPermission`, recursively traverses supported images (`png`, `jpg`, `jpeg`, `webp`) using `DocumentFile` and `ContentResolver`, and supports immediate revocation via `releasePersistableUriPermission`.
 
-3. **Offline-First Cache**:
-   * The UI is populated from local Room database tables immediately.
-   * Network requests fetch fresh data from the PHP API, update the local Room database, and automatically reflect in the UI via reactive Flows.
+3. **On-Device OCR + Pure-Kotlin ML Classification**:
+   - **OCR**: `LocalOcrProcessor` runs the bundled `com.google.mlkit:text-recognition:16.0.1` pipeline completely offline.
+   - **ML Inference**: `OnDeviceModelClassifier` loads `assets/snaptask_classifier_model.json` (exported TF-IDF vocabulary, IDF weights, `LogisticRegression` weights, and 3-fold `_SigmoidCalibration` parameters from `snaptask-ai/app/ml/model.joblib`) and classifies every photo into the **10 canonical SnapTask categories** (`Tickets`, `Travel`, `Bills & Payments`, `Receipts & Orders`, `Shopping`, `Food & Recipes`, `Study & Notes`, `Chats & Social`, `Maps & Places`, `Other`).
+   - **Privacy**: Image bytes, `contentUri` strings, and raw OCR text never leave the device. Even local SQLite (`AppDatabase`) stores `ocrText = null` after classification, retaining only minimum metadata needed for category organization and cleanup.
 
-4. **Background Upload & Synchronization**:
-   * Long-running screenshot uploads and OCR analysis use Android `WorkManager` (`ScreenshotUploadWorker`). This guarantees execution even if the app process is paused, killed, or the device restarts.
+4. **Strict Per-User Isolation**:
+   - `android:allowBackup="false"` prevents stale SQLite or folder preferences from migrating across installs.
+   - `AuthRepository` clears `AppDatabase` tables and disconnects `SafFolderManager` on `register()`, on user-switch during `login()`, and on `logout()`, ensuring every new account starts with `0` photos, no active folder, and a `0`-day streak.
 
 ---
 
-## 3. UI State Management with UDF
+## 3. UI State Management (`ScreenshotViewModel`)
 
-Each screen defines an immutable UI state data class and a sealed event interface:
+`ScreenshotViewModel` exposes reactive `StateFlow` streams for SAF folder selection, pre-scan preview, on-device classification progress, and local category browsing:
 
 ```kotlin
-// UI State (Single source of truth for the screen)
-data class HomeDashboardUiState(
+data class SafPreviewUiState(
     val isLoading: Boolean = false,
-    val totalScreenshots: Int = 0,
-    val cleanableCount: Int = 0,
-    val reclaimableMb: Double = 0.0,
-    val overdueRemindersCount: Int = 0,
-    val upcomingRemindersCount: Int = 0,
-    val recentScreenshots: List<ScreenshotItem> = emptyList(),
+    val preview: SafFolderPreview? = null,
+    val statusMessage: String? = null,
     val errorMessage: String? = null,
 )
 
-// UI Events emitted by Compose to ViewModel
-sealed interface HomeEvent {
-    object Refresh : HomeEvent
-    data class OnSearchQueryChanged(val query: String) : HomeEvent
-    object OnTakeActionClicked : HomeEvent
-    data class OnScreenshotSelected(val id: Long) : HomeEvent
-}
+data class ScanUiState(
+    val isScanning: Boolean = false,
+    val isComplete: Boolean = false,
+    val folderName: String = "",
+    val totalCount: Int = 0,
+    val scannedCount: Int = 0,
+    val classifiedCount: Int = 0,
+    val skippedCount: Int = 0,
+    val remainingCount: Int = 0,
+    val progress: Float = 0f,
+    val statusText: String = "",
+    val recentScreenshots: List<LocalScreenshotEntity> = emptyList(),
+    val errorMessage: String? = null,
+)
 ```
 
 ---
 
-## 4. Permission-Gated Scanning, Classification & Dismiss Flow
+## 4. End-to-End SAF Folder Scanning & Organization Workflow
 
-* **Explicit Permission-Gated Ingestion (`ScreenshotViewModel.startScanning`)**:
-  Neither login nor app startup automatically reads gallery photos. Only when the user taps **"Scan My Screenshots"** and grants Android runtime photo permissions does `ScreenshotRepository.queryAndSyncScreenshots()` query `MediaStore`, run on-device OCR (`LocalOcrProcessor` via ML Kit) and keyword fallback (`LocalClassifier` across 10 categories), and immediately upload each screenshot via `POST /api/v1/screenshots/upload` so the PHP/Python FastAPI pipeline (`model.joblib`) produces authoritative classification, summary, and 64-D embeddings.
-* **Safe Library Dismiss (`ScreenshotRepository.dismissScannedLibrary`)**:
-  Removes scanned entries from local Room (`local_screenshots`), clears cached images (`cacheDir/image_cache`), empties library UI folders, and removes uploaded server copies (`DELETE /screenshots/{id}` + `DELETE /trash/{id}`) while leaving all original device MediaStore photos untouched.
+1. **Account Creation & "How It Works" Guide**:
+   - Every account registration flows through `CreateAccount` → `ProfileSetup` → `Onboarding` (1/3) → `HowDated` (2/3) → `NonDated` (3/3) → `HomeDashboard`.
+2. **Explicit Folder Selection (`GalleryPermissionScreen` + `SafFolderManager`)**:
+   - Tapping **"Select Folder"** (Home) or **"Scan My Photos"** (Library) opens `GalleryPermissionScreen`, where the user launches `OpenDocumentTree()` to pick one folder.
+   - `SafFolderManager.previewSelectedFolder()` inspects only that folder and its subfolders before OCR starts, displaying the folder name, valid image count, skipped non-image count, and thumbnails for user review.
+3. **Offline On-Device Classification (`ScreenshotScanningScreen` + `ScreenshotViewModel.startScanning`)**:
+   - After confirmation, `ScreenshotRepository.syncSafImagesToDb()` syncs discovered SAF items into SQLite (`local_screenshots`, using deterministic SHA-256 IDs from each document URI).
+   - Each pending item runs through `LocalOcrProcessor.processImageUri()` and `LocalClassifier.classify()`, writing `category`, `confidence`, `extractedTitle`, optional `eventDate`, and `alternativesJson` locally.
+4. **Organization, Cleanup Challenge & Folder Disconnect**:
+   - Home and Library display grouped categories with search, reclassification (`correctScreenshotCategory`), local soft-trash (`RecentlyDeletedScreen`), SAF permanent deletion (`DocumentFile.fromSingleUri(...).delete()`), Cleanup Challenge gamification (`CombinedGameViewModel` / `CleanupGameViewModel`), and one-tap **Disconnect Folder** (which revokes persisted URI permissions and clears the local photo index).
 
 ---
 
-## 5. Security & Authentication Integration
+## 5. Authentication & Network Boundary
 
-1. Access tokens are kept in encrypted storage via AndroidX **DataStore**.
-2. OkHttp `AuthInterceptor` automatically attaches `Authorization: Bearer <token>` to all protected endpoints.
-3. An `Authenticator` interceptor captures HTTP `401 Unauthorized` responses and silently requests a new token pair using `POST /api/v1/auth/refresh`. If refresh fails, it clears local state and navigates to the Welcome screen.
-
+- OkHttp `AuthInterceptor` attaches `Authorization: Bearer <token>` from `PreferencesManager` DataStore for backend-backed account endpoints (`/auth/*`, `/notifications/*`, `/reminders/*`, `/settings/*`, and optional game streak/puzzle endpoints).
+- Screenshot scanning, classification, category browsing, search, and cleanup never call `ApiService`.

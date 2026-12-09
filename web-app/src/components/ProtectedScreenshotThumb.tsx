@@ -16,8 +16,8 @@ interface ThumbLoadState {
 }
 
 /**
- * Loads an authenticated screenshot thumbnail via `/api/v1/screenshots/{id}/file`
- * using the user's Bearer token and revokes the Object URL automatically on unmount.
+ * Loads an authenticated local screenshot thumbnail strictly from browser IndexedDB
+ * (FileSystemFileHandle / local Blob) and revokes the Object URL automatically on unmount.
  */
 export function ProtectedScreenshotThumb({
   screenshotId,

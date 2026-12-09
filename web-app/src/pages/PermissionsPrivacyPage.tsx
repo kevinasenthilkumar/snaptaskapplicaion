@@ -93,7 +93,7 @@ export function PermissionsPrivacyPage() {
               <div>
                 <p className="text-sm font-semibold text-white">AI Organization &amp; OCR</p>
                 <p className="text-xs text-slate-muted">
-                  Extract titles, dates, amounts, and categories when scanning screenshots.
+                  Extract titles, dates, amounts, and categories on-device when scanning photos.
                 </p>
               </div>
               <Switch
@@ -107,7 +107,7 @@ export function PermissionsPrivacyPage() {
               <div>
                 <p className="text-sm font-semibold text-white">Share Anonymous Analytics</p>
                 <p className="text-xs text-slate-muted">
-                  Optional anonymized accuracy metrics (screenshot images and OCR text are never shared).
+                  Optional anonymized accuracy metrics (photo images and OCR text are never shared).
                 </p>
               </div>
               <Switch
@@ -135,9 +135,10 @@ export function PermissionsPrivacyPage() {
               <div className="flex items-start gap-2">
                 <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-primary" />
                 <span>
-                  Browsers cannot scan device folders silently in the background. SnapTask on Web
-                  accesses only the files you explicitly select in Scan My Screenshots, and using
-                  Dismiss never modifies or deletes files on your computer or phone.
+                  100% On-Device Privacy: SnapTask runs OCR (Tesseract.js WebAssembly) and AI
+                  classification (<code>snaptask_classifier_model.json</code>) strictly inside your
+                  browser tab. Original photos, folder handles, and OCR text stay only in your
+                  device&apos;s IndexedDB and are never uploaded to PHP or MySQL.
                 </span>
               </div>
             </InfoNote>

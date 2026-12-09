@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
   Bookmark,
+  FolderOpen,
   Heart,
   Plus,
   RefreshCw,
-  ScanLine,
   Tag,
   Trash2,
   X,
@@ -128,8 +128,8 @@ export function NonDatedLibraryPage() {
     if (!newTitle.trim() || !shotId) {
       showToast({
         tone: 'warning',
-        title: 'Screenshot required',
-        description: 'Scan a screenshot first to save a non-dated reference item.',
+        title: 'Photo required',
+        description: 'Scan a photo first to save a non-dated reference item.',
       })
       return
     }
@@ -230,7 +230,7 @@ export function NonDatedLibraryPage() {
     <div className="space-y-6">
       <SectionHeader
         eyebrow="Reference Vault"
-        title="Non-Dated Screenshots"
+        title="Non-Dated Photos"
         subtitle="Recipes, design inspiration, shopping ideas, notes, and favorites stored cleanly without deadlines."
         action={
           <div className="flex flex-wrap items-center gap-3">
@@ -363,15 +363,15 @@ export function NonDatedLibraryPage() {
         <EmptyState
           icon={<Bookmark className="h-6 w-6" />}
           title="No non-dated items yet"
-          description="Non-dated screenshots such as recipes, articles, design notes, and shopping lists appear here once scanned or added."
+          description="Non-dated photos such as recipes, articles, design notes, and shopping lists appear here once scanned or added."
           action={
             <div className="flex flex-wrap justify-center gap-2.5">
               <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
                 Add Reference Item
               </Button>
               <Link to={ROUTES.SCAN}>
-                <Button variant="secondary" size="md" leftIcon={<ScanLine className="h-4 w-4" />}>
-                  Scan My Screenshots
+                <Button variant="secondary" size="md" leftIcon={<FolderOpen className="h-4 w-4" />}>
+                  Select Folder
                 </Button>
               </Link>
             </div>
@@ -476,21 +476,21 @@ export function NonDatedLibraryPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Add Non-Dated Reference"
-        description="Attach a recipe, article, idea, or wishlist note to a scanned screenshot."
+        description="Attach a recipe, article, idea, or wishlist note to a scanned photo."
       >
         {availableShots.length === 0 ? (
           <div className="space-y-4 text-sm text-slate-muted">
             <p>
-              Reference items in SnapTask must link to an uploaded screenshot. Click Scan My
-              Screenshots first to add one.
+              Reference items in SnapTask must link to a scanned photo. Click Select Folder first to
+              add one.
             </p>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
                 Close
               </Button>
               <Link to={ROUTES.SCAN}>
-                <Button variant="primary" leftIcon={<ScanLine className="h-4 w-4" />}>
-                  Scan My Screenshots
+                <Button variant="primary" leftIcon={<FolderOpen className="h-4 w-4" />}>
+                  Select Folder
                 </Button>
               </Link>
             </div>
@@ -498,7 +498,7 @@ export function NonDatedLibraryPage() {
         ) : (
           <form onSubmit={handleCreateSubmit} className="space-y-4">
             <Select
-              label="Linked Screenshot"
+              label="Linked Photo"
               value={selectedShotId || String(availableShots[0]?.id ?? '')}
               onChange={(e) => setSelectedShotId(e.target.value)}
               options={availableShots.map((s) => ({

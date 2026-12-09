@@ -203,7 +203,7 @@ export function CleanupRulesPage() {
       <SectionHeader
         eyebrow="Retention Engine"
         title="Cleanup Rules"
-        subtitle="Configure how long dated and non-dated screenshots are kept before review."
+        subtitle="Configure how long dated and non-dated photos are kept before review."
         action={
           <Button variant="primary" size="md" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
             New Rule
@@ -213,9 +213,9 @@ export function CleanupRulesPage() {
 
       <Card padding="md" className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-white">Protect Kept Screenshots</p>
+          <p className="text-sm font-semibold text-white">Protect Kept Photos</p>
           <p className="text-xs text-slate-muted">
-            Screenshots marked with Keep never appear in cleanup recommendations.
+            Photos marked with Keep never appear in cleanup recommendations.
           </p>
         </div>
         <Switch checked={protectKept} onChange={handleToggleProtectKept} />

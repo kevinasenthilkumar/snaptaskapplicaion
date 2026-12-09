@@ -13,7 +13,7 @@ export interface SearchInputProps {
 export function SearchInput({
   value,
   onChange,
-  placeholder = 'Search screenshots, OCR text, or categories...',
+  placeholder = 'Search photos, OCR text, or categories...',
   shortcutHint,
   className,
   onSubmit,

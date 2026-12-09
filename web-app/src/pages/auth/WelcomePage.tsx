@@ -17,7 +17,7 @@ export function WelcomePage() {
             Save the moment. Not the clutter.
           </h2>
           <p className="text-sm leading-relaxed text-slate-muted">
-            Sign in with your existing SnapTask account or create a new one to organize screenshots
+            Sign in with your existing SnapTask account or create a new one to organize photos
             with AI across Android and Web.
           </p>
         </div>

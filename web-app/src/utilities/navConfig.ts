@@ -6,6 +6,7 @@ import {
   Clock3,
   CopyCheck,
   Flame,
+  FolderOpen,
   Gamepad2,
   Home,
   LayoutGrid,
@@ -15,7 +16,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  UploadCloud,
   User,
   Zap,
 } from 'lucide-react'
@@ -39,7 +39,7 @@ export const SIDEBAR_SECTIONS: NavSectionConfig[] = [
     items: [
       { label: 'Home Dashboard', to: ROUTES.HOME, icon: Home },
       { label: 'AI & Semantic Search', to: ROUTES.AI_HUB, icon: BrainCircuit },
-      { label: 'Upload & Scan', to: ROUTES.SCAN, icon: UploadCloud },
+      { label: 'Select Folder', to: ROUTES.SCAN, icon: FolderOpen },
       { label: 'Category Library', to: ROUTES.DATED_LIBRARY, icon: LayoutGrid },
       { label: 'Saved Notes & Tags', to: ROUTES.NON_DATED_LIBRARY, icon: Bookmark },
       { label: 'Duplicates', to: ROUTES.DUPLICATES, icon: CopyCheck },
@@ -77,7 +77,7 @@ export const SIDEBAR_SECTIONS: NavSectionConfig[] = [
 export const MOBILE_BOTTOM_TABS: NavItemConfig[] = [
   { label: 'Home', to: ROUTES.HOME, icon: Home },
   { label: 'Library', to: ROUTES.DATED_LIBRARY, icon: LayoutGrid },
-  { label: 'Upload', to: ROUTES.SCAN, icon: UploadCloud },
+  { label: 'Select Folder', to: ROUTES.SCAN, icon: FolderOpen },
   { label: 'Game', to: ROUTES.GAME, icon: Gamepad2 },
   { label: 'Settings', to: ROUTES.SETTINGS, icon: Settings },
 ]
@@ -85,8 +85,8 @@ export const MOBILE_BOTTOM_TABS: NavItemConfig[] = [
 export const ROUTE_TITLES: Record<string, string> = {
   [ROUTES.HOME]: 'Home Dashboard',
   [ROUTES.AI_HUB]: 'AI & Semantic Search',
-  [ROUTES.SCAN]: 'Upload & AI Scan',
-  [ROUTES.DATED_LIBRARY]: 'Screenshot Library',
+  [ROUTES.SCAN]: 'Select Folder & AI Scan',
+  [ROUTES.DATED_LIBRARY]: 'Photo Library',
   [ROUTES.NON_DATED_LIBRARY]: 'Saved Notes & Tags',
   [ROUTES.DUPLICATES]: 'Duplicate Inspector',
   [ROUTES.REMINDERS]: 'Reminders',

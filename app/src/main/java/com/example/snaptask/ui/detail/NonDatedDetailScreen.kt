@@ -229,7 +229,7 @@ fun NonDatedDetailScreen(
                 }
 
                 Text(
-                    text = "Saved · Tap Delete to request approval from gallery",
+                    text = "Saved · Tap Delete to move to Recently deleted",
                     style = SnapTaskType.Caption,
                     color = SnapTaskColors.TextSecondary,
                     textAlign = TextAlign.Center,

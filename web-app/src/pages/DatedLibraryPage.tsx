@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Folder, FolderOpen, ScanLine, Trash2 } from 'lucide-react'
+import { Folder, FolderOpen, Trash2 } from 'lucide-react'
 import { PocketDollMascot } from '@/components/PocketDollMascot'
 import { ProtectedScreenshotThumb } from '@/components/ProtectedScreenshotThumb'
 import {
@@ -113,7 +113,7 @@ export function DatedLibraryPage() {
         tone: 'info',
         title: 'All folders cleared',
         description:
-          'Scanned screenshots were removed from every SnapTask folder while leaving your original photos untouched.',
+          'Scanned photos were removed from every SnapTask folder while leaving your original files untouched.',
       })
     } catch (error) {
       showToast({
@@ -151,8 +151,8 @@ export function DatedLibraryPage() {
     <div className="space-y-6">
       <SectionHeader
         eyebrow="AI Classification Folders"
-        title="Screenshot Library"
-        subtitle="Browse screenshots sorted into the 10 trained SnapTask categories or dismiss copies from SnapTask without affecting original files."
+        title="Photo Library"
+        subtitle="Browse photos sorted into the 10 trained SnapTask categories or dismiss copies from SnapTask without affecting original files."
         action={
           <div className="flex flex-wrap items-center gap-3">
             <PocketDollMascot size="md" mood={screenshots.length > 0 ? 'happy' : 'idle'} />
@@ -168,8 +168,8 @@ export function DatedLibraryPage() {
               </Button>
             ) : null}
             <Link to={ROUTES.SCAN}>
-              <Button variant="primary" size="md" leftIcon={<ScanLine className="h-4 w-4" />}>
-                Scan My Screenshots
+              <Button variant="primary" size="md" leftIcon={<FolderOpen className="h-4 w-4" />}>
+                Select Folder
               </Button>
             </Link>
           </div>
@@ -245,18 +245,18 @@ export function DatedLibraryPage() {
           title={
             screenshots.length === 0
               ? 'All category folders are empty'
-              : 'No screenshots match this folder or filter'
+              : 'No photos match this folder or filter'
           }
           description={
             screenshots.length === 0
-              ? 'Click Scan My Screenshots whenever you want to classify photos into these 10 folders.'
+              ? 'Click Select Folder whenever you want to classify photos into these 10 folders.'
               : 'Try clearing the search query or switching back to All Categories.'
           }
           action={
             screenshots.length === 0 ? (
               <Link to={ROUTES.SCAN}>
-                <Button variant="primary" size="md" leftIcon={<ScanLine className="h-4 w-4" />}>
-                  Scan My Screenshots
+                <Button variant="primary" size="md" leftIcon={<FolderOpen className="h-4 w-4" />}>
+                  Select Folder
                 </Button>
               </Link>
             ) : (
@@ -298,7 +298,7 @@ export function DatedLibraryPage() {
                       {shot.extracted_title || shot.file_name}
                     </Link>
                     <p className="line-clamp-2 text-xs text-slate-muted">
-                      {shot.summary || shot.ocr_text || 'Classified screenshot'}
+                      {shot.summary || shot.ocr_text || 'Classified photo'}
                     </p>
                   </div>
                 </div>
@@ -322,9 +322,9 @@ export function DatedLibraryPage() {
         open={confirmDismissOpen}
         onClose={() => setConfirmDismissOpen(false)}
         onConfirm={handleConfirmDismiss}
-        title="Dismiss all scanned screenshots?"
-        description="Every category folder in SnapTask will be emptied and temporary uploaded copies will be removed. Original photos on your device are not affected."
-        confirmLabel="Dismiss All"
+        title="Dismiss scanned photos?"
+        description="This removes all scanned photos from SnapTask folders, categories, and browser cache so every folder becomes empty. Original photos on your device remain untouched."
+        confirmLabel="Dismiss all"
         cancelLabel="Cancel"
         tone="danger"
         isLoading={isDismissing}

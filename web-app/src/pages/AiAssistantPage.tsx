@@ -221,9 +221,9 @@ export function AiAssistantPage() {
       />
 
       <SectionHeader
-        eyebrow="ML & Vector Retrieval"
+        eyebrow="On-Device ML & Local Search"
         title="AI & Semantic Search Hub"
-        subtitle="Query your screenshot library with LSA vector embeddings and test the calibrated TF-IDF + OCR pipeline."
+        subtitle="Search your local photo library and test the calibrated TF-IDF + Tesseract.js WebAssembly OCR pipeline."
         action={
           <div className="flex flex-wrap items-center gap-3">
             <PocketDollMascot size="md" mood={searching || runningNlp ? 'happy' : 'curious'} />
@@ -258,13 +258,13 @@ export function AiAssistantPage() {
             <Cpu className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-white">FastAPI AI Microservice</p>
+            <p className="text-sm font-semibold text-white">In-Browser AI Engine</p>
             <p className="text-xs text-slate-muted">
               {healthLoading
-                ? 'Checking AI service health...'
+                ? 'Checking local AI engine...'
                 : healthError
                   ? healthError
-                  : `Engine: ${health?.ocr_engine ?? 'tesseract'} · Classifier: Calibrated TF-IDF + LogisticRegression · Retrieval: 64-D LSA Cosine`}
+                  : `Engine: ${health?.ocr_engine ?? 'tesseract.js-wasm'} · Classifier: Calibrated TF-IDF + LogisticRegression · Storage: Local IndexedDB`}
             </p>
           </div>
         </div>
@@ -277,20 +277,19 @@ export function AiAssistantPage() {
         <div className="flex items-start gap-2">
           <BrainCircuit className="mt-0.5 h-4 w-4 shrink-0 text-gold-primary" />
           <span>
-            SnapTask uses an on-premise scikit-learn NLP classifier, regex/dateparser entity
-            extractor, Tesseract OCR, and 64-D LSA dense vector embeddings stored in MySQL
-            (<code className="text-white">screenshot_embeddings</code>) for cosine-similarity
-            retrieval. Queries below invoke the live PHP proxy and Python FastAPI service directly.
+            SnapTask runs calibrated TF-IDF + Logistic Regression classification, regex/date entity
+            extraction, and Tesseract.js WebAssembly OCR 100% locally inside your browser. Zero
+            photo files or OCR text ever touch external servers.
           </span>
         </div>
       </InfoNote>
 
-      {/* Section 1: Natural Language Semantic Retrieval (Vector RAG Search) */}
+      {/* Section 1: Local Library Search */}
       <Card padding="lg" className="space-y-4">
         <SectionHeader
-          eyebrow="Semantic Vector Retrieval"
-          title="Search Your Screenshots by Meaning"
-          subtitle="Matches natural language queries against your indexed screenshot_embeddings via cosine similarity."
+          eyebrow="Local Browser Search"
+          title="Search Your Photos by Meaning"
+          subtitle="Matches natural language queries against your locally classified browser IndexedDB records."
         />
 
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -367,12 +366,12 @@ export function AiAssistantPage() {
           semanticResults.length === 0 ? (
             <EmptyState
               icon={<ScanSearch className="h-6 w-6" />}
-              title="No semantically similar screenshots matched"
-              description="Scan and index screenshots first, or broaden your query terms."
+              title="No matching photos found"
+              description="Scan and index photos first, or broaden your query terms."
               action={
                 <Link to={ROUTES.SCAN}>
                   <Button variant="primary" size="sm">
-                    Scan My Screenshots
+                    Select Folder
                   </Button>
                 </Link>
               }
@@ -403,7 +402,7 @@ export function AiAssistantPage() {
                         {shot.extracted_title || shot.file_name}
                       </Link>
                       <p className="whitespace-pre-line text-xs text-slate-muted">
-                        {shot.summary || shot.ocr_text || 'Indexed screenshot'}
+                        {shot.summary || shot.ocr_text || 'Indexed photo'}
                       </p>
                     </div>
                   </div>
@@ -443,7 +442,7 @@ export function AiAssistantPage() {
           <SectionHeader
             eyebrow="Calibrated Classifier"
             title="Test Text Classification & Date Extraction"
-            subtitle="Runs POST /api/v1/ai/classify-screenshot and POST /api/v1/ai/extract-dates on any OCR text."
+            subtitle="Runs in-browser OnDeviceModelClassifier (snaptask_classifier_model.json) on any text offline."
           />
 
           <div className="flex flex-wrap gap-2">
@@ -461,7 +460,7 @@ export function AiAssistantPage() {
 
           <form onSubmit={handleRunNlpPipeline} className="space-y-4">
             <Textarea
-              label="Input OCR / Screenshot Text"
+              label="Input OCR / Photo Text"
               rows={5}
               value={ocrInput}
               onChange={(e) => setOcrInput(e.target.value)}
@@ -554,7 +553,7 @@ export function AiAssistantPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
               <CheckCircle2 className="h-4.5 w-4.5 text-success" />
-              <span>Live AI Screenshot Inspection Result</span>
+              <span>Live AI Photo Inspection Result</span>
             </div>
             <Button variant="ghost" size="sm" onClick={() => setImageAnalysis(null)}>
               Clear

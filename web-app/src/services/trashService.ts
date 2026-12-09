@@ -1,24 +1,73 @@
-import { apiClient, unwrapApi } from '@/services/apiClient'
-import type { TrashListResponse } from '@/types/api'
+import {
+  formatBytes,
+  listTrashedRecords,
+  permanentDeleteLocal,
+  restoreFromTrashLocal,
+} from '@/storage/localScreenshotDb'
+import type { TrashItem, TrashListResponse } from '@/types/api'
 
+/**
+ * Local IndexedDB recovery / trash service matching Android's RecentlyDeletedScreen.
+ */
 export const trashService = {
-  list(page = 1, limit = 30): Promise<TrashListResponse> {
-    return unwrapApi(apiClient.get('/trash', { params: { page, limit } }))
+  async list(page = 1, limit = 30): Promise<TrashListResponse> {
+    const trashed = await listTrashedRecords()
+    const offset = (page - 1) * limit
+    const slice = trashed.slice(offset, offset + limit)
+    const totalBytes = trashed.reduce((sum, r) => sum + (r.fileSize || 0), 0)
+
+    const items: TrashItem[] = slice.map((r) => {
+      const trashedAt = r.deletedAt || r.updatedAt
+      return {
+        id: r.id,
+        user_id: r.userId,
+        screenshot_id: r.id,
+        original_category: r.category,
+        original_title: r.extractedTitle || r.fileName,
+        file_size: r.fileSize,
+        file_size_formatted: formatBytes(r.fileSize),
+        trashed_at: trashedAt,
+        purge_due_at: trashedAt,
+        days_left: 30,
+        is_restored: false,
+        restored_at: null,
+        image_url: null,
+        created_at: r.createdAt,
+      }
+    })
+
+    return {
+      items,
+      total: trashed.length,
+      total_mb: Number((totalBytes / (1024 * 1024)).toFixed(2)),
+      page,
+      total_pages: Math.max(1, Math.ceil(trashed.length / limit)),
+    }
   },
 
-  restore(screenshotId: number): Promise<unknown> {
-    return unwrapApi(apiClient.post(`/trash/${screenshotId}/restore`))
+  async restore(screenshotId: number): Promise<{ success: true }> {
+    await restoreFromTrashLocal(screenshotId)
+    return { success: true }
   },
 
-  restoreAll(): Promise<{ restored_count: number }> {
-    return unwrapApi(apiClient.post('/trash/restore-all'))
+  async restoreAll(): Promise<{ restored_count: number }> {
+    const trashed = await listTrashedRecords()
+    for (const rec of trashed) {
+      await restoreFromTrashLocal(rec.id)
+    }
+    return { restored_count: trashed.length }
   },
 
-  permanentDelete(screenshotId: number): Promise<unknown> {
-    return unwrapApi(apiClient.delete(`/trash/${screenshotId}`))
+  async permanentDelete(screenshotId: number): Promise<{ success: true }> {
+    await permanentDeleteLocal(screenshotId)
+    return { success: true }
   },
 
-  emptyTrash(): Promise<{ deleted_count: number }> {
-    return unwrapApi(apiClient.post('/trash/empty'))
+  async emptyTrash(): Promise<{ deleted_count: number }> {
+    const trashed = await listTrashedRecords()
+    for (const rec of trashed) {
+      await permanentDeleteLocal(rec.id)
+    }
+    return { deleted_count: trashed.length }
   },
 }

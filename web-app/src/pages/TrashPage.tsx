@@ -59,7 +59,7 @@ export function TrashPage() {
     setBusyId(screenshotId)
     try {
       await trashService.restore(screenshotId)
-      showToast({ tone: 'success', title: 'Screenshot restored' })
+      showToast({ tone: 'success', title: 'Photo restored' })
       reload()
     } catch (error) {
       showToast({
@@ -95,7 +95,7 @@ export function TrashPage() {
       const res = await trashService.restoreAll()
       showToast({
         tone: 'success',
-        title: `Restored ${res.restored_count} screenshot${res.restored_count === 1 ? '' : 's'}`,
+        title: `Restored ${res.restored_count} photo${res.restored_count === 1 ? '' : 's'}`,
       })
       reload()
     } catch (error) {
@@ -196,7 +196,7 @@ export function TrashPage() {
         <EmptyState
           icon={<Trash2 className="h-6 w-6" />}
           title="Recently Deleted is empty"
-          description="Trashed screenshots stay recoverable here for 30 days before permanent removal."
+          description="Trashed photos stay recoverable here for 30 days before permanent removal."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -213,7 +213,7 @@ export function TrashPage() {
                   <Badge tone="amber">{item.days_left}d left</Badge>
                 </div>
                 <p className="truncate text-sm font-semibold text-white">
-                  {item.original_title || `Screenshot #${item.screenshot_id}`}
+                  {item.original_title || `Photo #${item.screenshot_id}`}
                 </p>
                 <p className="text-xs text-slate-dim">{item.file_size_formatted}</p>
               </div>
@@ -249,7 +249,7 @@ export function TrashPage() {
         onClose={() => setConfirmEmptyOpen(false)}
         onConfirm={handleEmptyTrash}
         title="Empty Recently Deleted?"
-        description="This permanently deletes all trashed screenshots from SnapTask storage. This cannot be undone."
+        description="This permanently deletes all trashed photos from SnapTask local storage. This cannot be undone."
         confirmLabel="Empty Trash"
         tone="danger"
         isLoading={emptying}

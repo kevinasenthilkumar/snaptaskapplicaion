@@ -356,7 +356,8 @@ export function MyProfilePage() {
 
             <InfoNote>
               Signing out revokes your active server refresh session for this account and clears your
-              local browser tokens. Your organized screenshots remain safely stored in MySQL.
+              local browser tokens &amp; photo index. Your account, settings, and streaks remain
+              safely stored in MySQL.
             </InfoNote>
           </div>
         </div>

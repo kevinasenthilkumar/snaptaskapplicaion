@@ -17,7 +17,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/api/v1/\"")
-        buildConfigField("String", "AI_BASE_URL", "\"http://10.0.2.2:8001/\"")
     }
 
     buildTypes {
@@ -63,10 +62,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // Coil Image Loading
     implementation(libs.coil.compose)
-    // Room Local Database
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
-    // ML Kit Text Recognition
+    // ML Kit Text Recognition (bundled offline Latin model)
     implementation(libs.play.services.mlkit.text.recognition)
     // Storage Access Framework (SAF) DocumentFile traversal
     implementation(libs.androidx.documentfile)

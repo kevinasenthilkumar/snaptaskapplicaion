@@ -165,7 +165,7 @@ export function RemindersPage() {
       <SectionHeader
         eyebrow="Schedule"
         title="Reminders"
-        subtitle="Stay ahead of tickets, bills, renewals, and scheduled screenshot alerts."
+        subtitle="Stay ahead of tickets, bills, renewals, and scheduled photo alerts."
         action={
           <div className="flex items-center gap-3">
             <PocketDollMascot size="md" mood={reminders.length > 0 ? 'happy' : 'idle'} />
@@ -230,7 +230,7 @@ export function RemindersPage() {
         <EmptyState
           icon={<BellRing className="h-6 w-6" />}
           title="No reminders in this view"
-          description="Create a reminder here or from any screenshot detail page to keep track of due dates."
+          description="Create a reminder here or from any photo detail page to keep track of due dates."
           action={
             <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
               Schedule Reminder

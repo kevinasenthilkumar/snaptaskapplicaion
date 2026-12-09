@@ -9,6 +9,7 @@ import type {
   User,
 } from '@/types/api'
 import { tokenStorage } from '@/utilities/storage'
+import { clearUserLocalData, setCurrentLocalUserId } from '@/storage/localScreenshotDb'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -17,6 +18,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearLocalSession = useCallback(() => {
     tokenStorage.clear()
+    clearUserLocalData().catch(() => undefined)
+    setCurrentLocalUserId(null)
     setUser(null)
     setHasSession(false)
   }, [])
@@ -48,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const me = await authService.getMe()
       if (!active) return
+      setCurrentLocalUserId(me.id)
       setUser(me)
       setHasSession(true)
     }
@@ -69,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (payload: LoginRequest): Promise<User> => {
     const res = await authService.login(payload)
     tokenStorage.setTokens(res.access_token, res.refresh_token)
+    setCurrentLocalUserId(res.user.id)
     setUser(res.user)
     setHasSession(true)
     return res.user
@@ -77,6 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(async (payload: RegisterRequest): Promise<User> => {
     const res = await authService.register(payload)
     tokenStorage.setTokens(res.access_token, res.refresh_token)
+    setCurrentLocalUserId(res.user.id)
+    await clearUserLocalData(res.user.id)
     setUser(res.user)
     setHasSession(true)
     return res.user

@@ -124,10 +124,8 @@ class CombinedGameViewModel(
 
         val launched = mediaCleaner.requestTrash(listOf(uri), launcher)
         if (!launched) {
-            _state.value = _state.value.copy(
-                errorMessage = "Could not trigger deletion dialog. Photo kept.",
-                pendingDeleteScreenshot = null
-            )
+            // Under SAF, soft-trash moves immediately into SnapTask's local recovery without MediaStore dialogs
+            onDeletionConfirmed()
         }
     }
 

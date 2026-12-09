@@ -106,7 +106,7 @@ export function RegisterPage() {
 
       <div className="space-y-1.5">
         <h2 className="text-2xl font-semibold text-white">Create your account.</h2>
-        <p className="text-sm text-slate-muted">Let&apos;s get your screenshots working for you.</p>
+        <p className="text-sm text-slate-muted">Let&apos;s get your photos working for you.</p>
       </div>
 
       <div className="space-y-3.5">

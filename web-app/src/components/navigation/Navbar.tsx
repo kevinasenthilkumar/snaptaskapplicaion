@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Menu, UploadCloud, User } from 'lucide-react'
+import { Bell, FolderOpen, Menu, User } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
 import { PocketDollMascot } from '@/components/PocketDollMascot'
 import { Button, SearchInput } from '@/components/ui'
@@ -60,7 +60,7 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
             value={searchQuery}
             onChange={setSearchQuery}
             onSubmit={handleSearchSubmit}
-            placeholder="Search screenshots, dates, or OCR text..."
+            placeholder="Search photos, dates, or OCR text..."
             shortcutHint="Enter"
           />
         </div>
@@ -69,11 +69,11 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
           <Button
             variant="primary"
             size="sm"
-            leftIcon={<UploadCloud className="h-4 w-4" />}
+            leftIcon={<FolderOpen className="h-4 w-4" />}
             onClick={() => navigate(ROUTES.SCAN)}
             className="hidden sm:inline-flex"
           >
-            Upload
+            Select Folder
           </Button>
 
           <Link

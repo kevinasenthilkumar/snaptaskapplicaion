@@ -7,7 +7,7 @@ We have built a production-ready, modular, and secure backend foundation and AI 
 The backend infrastructure spans four layers:
 1. **PHP 8.2+ REST API (`snaptask-backend/`)**: PSR-4 layered architecture with custom lightweight router, PDO database management, JWT authentication (`jti` revocation), sliding-window rate limiting, private authenticated media streaming (`/screenshots/{id}/file`), structured logging with secret redaction, and standardized JSON envelopes.
 2. **Python 3.11 AI Microservice (`snaptask-ai/`)**: FastAPI service with image preprocessing, SHA-256 + `dHash` deduplication, Tesseract OCR, trained scikit-learn 10-category ML classifier (`app/ml/model.joblib`), regex + `dateparser` entity/date extraction, PII flagging, bullet summary synthesis, and 64-D LSA (`TruncatedSVD`) semantic vector retrieval.
-3. **Android Clean MVVM Client (`app/`)**: Jetpack Compose UI organized by the 10 AI category folders (`CategoryUtils.ALL_CATEGORIES`), Google ML Kit on-device OCR + keyword fallback (`LocalClassifier`), Room cache (`local_screenshots`), Retrofit networking, permission-gated scanning, and safe app-library Dismiss.
+3. **Android Clean MVVM Client (`app/`)**: Jetpack Compose UI organized by the 10 AI category folders (`CategoryUtils.ALL_CATEGORIES`), Android **Storage Access Framework (SAF)** folder selection (`SafFolderManager` with `OpenDocumentTree` + `DocumentFile`), bundled Google ML Kit on-device OCR (`LocalOcrProcessor`), pure-Kotlin exact ML inference (`OnDeviceModelClassifier` + `assets/snaptask_classifier_model.json`), native SQLite (`AppDatabase`), Manual DI (`AppContainer`), and offline photo/cleanup handling (with Retrofit reserved for Auth/Profile/Reminders/Notifications/Game streak sync).
 4. **React Web Client (`web-app/`)**: React 19 + TypeScript + Vite SPA synced to the exact same PHP backend and MySQL database (`snaptask_db`) across desktop, tablet, and mobile browsers.
 
 ---
@@ -78,10 +78,10 @@ The backend infrastructure spans four layers:
 * `requirements.txt`, `.env.example`, `.env`, `README.md`.
 
 ### 2.3 Android Integration Workspace (`android-integration/`)
-* `MVVM_ARCHITECTURE.md`: Clean MVVM architecture guide with Compose, Room, DataStore, and WorkManager.
-* `API_CONTRACTS.md`: Comprehensive request and response JSON schemas.
-* `DATA_MODELS.md`: Kotlin DTOs, Room Entities, Domain Models, and mapping functions.
-* `REPOSITORY_EXAMPLES.md`: Concrete Kotlin implementations for ApiService, TokenManager, Repositories, Workers, Hilt modules, and ViewModels.
+* `MVVM_ARCHITECTURE.md`: Current Android MVVM architecture guide (Compose, Manual DI `AppContainer`, SAF `SafFolderManager`, on-device ML Kit OCR + `OnDeviceModelClassifier`, native SQLite `AppDatabase`, DataStore).
+* `API_CONTRACTS.md`: Android active network boundary (Auth, Profile, Reminders, Notifications, Settings, Game streak/puzzles) vs Web/legacy backend endpoints.
+* `DATA_MODELS.md`: SAF models (`SafImageItem`, `SafFolderPreview`), SQLite `LocalScreenshotEntity`, `OnDeviceClassificationResult`, and network DTOs.
+* `REPOSITORY_EXAMPLES.md`: Production patterns from `AppContainer`, `SafFolderManager`, `OnDeviceModelClassifier`, `ScreenshotRepository`, and `ScreenshotViewModel`.
 
 ---
 
@@ -171,9 +171,9 @@ Import `snaptask-backend/postman/SnapTask.postman_collection.json` and `snaptask
 
 ---
 
-## 6. Next Steps
+## 6. Android Client Integration Status
 
-1. In the Android app, add Retrofit, OkHttp, and Hilt dependencies to `app/build.gradle.kts`.
-2. Connect the `HomeDashboardViewModel` to the `HomeDashboardScreen` using the code examples in `android-integration/REPOSITORY_EXAMPLES.md`.
-3. Register the `ScreenshotUploadWorker` with Android's WorkManager to automatically synchronize screenshots in the background.
+1. The Android client uses manual DI via `AppContainer.kt` (`Retrofit`, `OkHttp`, DataStore `PreferencesManager`, `AppDatabase`, `SafFolderManager`, `LocalOcrProcessor`, and `OnDeviceModelClassifier`).
+2. `ScreenshotViewModel` & `ScreenshotRepository` handle SAF folder selection (`OpenDocumentTree`), pre-scan image preview, bundled offline ML Kit OCR + trained 10-category classification, and local Cleanup Challenge soft-trash/deletion without uploading photos or OCR text to the backend.
+3. Unit tests (`OnDeviceClassifierParityTest`, `OnDevicePrivacyAndSafTest`, `LocalClassifierTest`, `AuthModelsTest`) verify exact ML parity with `model.joblib` and strict on-device network isolation.
 

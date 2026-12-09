@@ -104,7 +104,7 @@ fun RecentlyDeletedScreen(
                     color = SnapTaskColors.TextSecondary,
                 )
 
-                SnapTaskInfoNote(text = "Items moved to Android Gallery Trash can be restored within 30 days before permanent deletion.")
+                SnapTaskInfoNote(text = "Photos in recovery stay hidden from your library until you restore them or delete them permanently from your selected SAF folder.")
 
                 if (trashedItems.isNotEmpty()) {
                     Row(

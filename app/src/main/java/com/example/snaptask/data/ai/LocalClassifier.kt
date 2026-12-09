@@ -30,6 +30,10 @@ object LocalClassifier {
         }
     }
 
+    internal fun initializeWithEngine(modelClassifier: OnDeviceModelClassifier) {
+        engine = modelClassifier
+    }
+
     fun classify(text: String, fallbackFileName: String? = null, context: Context? = null): ClassificationResult {
         if (engine == null && context != null) {
             ensureInitialized(context)

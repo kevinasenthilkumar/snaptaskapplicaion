@@ -246,7 +246,7 @@ export function NonDatedDetailPage() {
             {item.screenshot_id ? (
               <div className="flex items-center justify-between rounded-2xl border border-midnight-border bg-midnight-secondary px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-white">Keep &amp; Protect Screenshot</p>
+                  <p className="text-sm font-medium text-white">Keep &amp; Protect Photo</p>
                   <p className="text-xs text-slate-muted">Prevent 7-day automatic cleanup recommendations.</p>
                 </div>
                 <Switch checked={item.is_kept} onChange={handleToggleKeep} />

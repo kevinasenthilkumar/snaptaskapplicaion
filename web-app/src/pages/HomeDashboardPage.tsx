@@ -12,7 +12,6 @@ import {
   HardDrive,
   Image as ImageIcon,
   RefreshCw,
-  ScanLine,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -209,7 +208,7 @@ export function HomeDashboardPage() {
         tone: 'info',
         title: 'SnapTask library cleared',
         description:
-          'All scanned screenshots were removed from SnapTask folders while original gallery files stay untouched.',
+          'All scanned photos were removed from SnapTask folders while original files stay untouched.',
       })
       setLoading(true)
       await reloadDashboard()
@@ -277,7 +276,7 @@ export function HomeDashboardPage() {
       header: 'Item / Action',
       sortValue: (row) => row.title ?? '',
       render: (row) => (
-        <span className="font-medium text-white">{row.title || 'Untitled screenshot'}</span>
+        <span className="font-medium text-white">{row.title || 'Untitled photo'}</span>
       ),
     },
     {
@@ -318,7 +317,7 @@ export function HomeDashboardPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
             {totalCount > 0
-              ? `${totalCount} screenshot${totalCount === 1 ? '' : 's'} organized, ${user?.name?.split(' ')[0] || 'friend'}.`
+              ? `${totalCount} photo${totalCount === 1 ? '' : 's'} organized, ${user?.name?.split(' ')[0] || 'friend'}.`
               : `A little lighter today, ${user?.name?.split(' ')[0] || 'friend'}.`}
           </h1>
           <p className="text-sm text-slate-muted">
@@ -349,8 +348,8 @@ export function HomeDashboardPage() {
             </Button>
           ) : null}
           <Link to={ROUTES.SCAN}>
-            <Button variant="primary" size="md" leftIcon={<ScanLine className="h-4 w-4" />}>
-              Scan My Screenshots
+            <Button variant="primary" size="md" leftIcon={<FolderOpen className="h-4 w-4" />}>
+              Select Folder
             </Button>
           </Link>
         </div>
@@ -392,7 +391,7 @@ export function HomeDashboardPage() {
           {/* KPI Stat Cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
-              label="Total Screenshots"
+              label="Total Photos"
               value={summary.total_screenshots}
               hint={`${summary.total_storage_mb.toFixed(2)} MB stored · ${bundle.stats.kept_count} kept`}
               icon={<ImageIcon className="h-5 w-5" />}
@@ -451,7 +450,7 @@ export function HomeDashboardPage() {
                   <p className="text-xs text-slate-muted">
                     {streak.last_completed_date
                       ? `Last completed: ${streak.last_completed_date}. Keep your streak going with a quick puzzle & cleanup sprint.`
-                      : 'Solve a quick puzzle and review 5 screenshots (Keep vs Trash) to start your daily streak.'}
+                      : 'Solve a quick puzzle and review 5 photos (Keep vs Trash) to start your daily streak.'}
                   </p>
                 </div>
               </div>
@@ -482,7 +481,7 @@ export function HomeDashboardPage() {
               <SectionHeader
                 eyebrow="Distribution"
                 title="Category Breakdown"
-                subtitle="Live counts across classified screenshot folders"
+                subtitle="Live counts across classified photo folders"
                 action={
                   <Link
                     to={ROUTES.DATED_LIBRARY}
@@ -497,7 +496,7 @@ export function HomeDashboardPage() {
                 <EmptyState
                   icon={<FolderOpen className="h-6 w-6" />}
                   title="No category metrics yet"
-                  description="Once you scan screenshots, SnapTask plots live category distribution bars here."
+                  description="Once you scan photos, SnapTask plots live category distribution bars here."
                 />
               ) : (
                 <div className="space-y-3">
@@ -510,7 +509,7 @@ export function HomeDashboardPage() {
                             {item.name.replaceAll('_', ' ')}
                           </span>
                           <span className="text-slate-muted">
-                            {item.count} screenshot{item.count === 1 ? '' : 's'}
+                            {item.count} photo{item.count === 1 ? '' : 's'}
                           </span>
                         </div>
                         <div className="h-2.5 overflow-hidden rounded-full bg-midnight-elevated">
@@ -637,7 +636,7 @@ export function HomeDashboardPage() {
                 <h2 className="text-lg font-semibold text-white">
                   {searchResults !== null
                     ? `Search Results (${searchResults.length})`
-                    : 'Recent Screenshots'}
+                    : 'Recent Photos'}
                 </h2>
               </div>
 
@@ -675,13 +674,13 @@ export function HomeDashboardPage() {
                 icon={<Sparkles className="h-6 w-6" />}
                 title={
                   searchResults !== null
-                    ? 'No matching screenshots found'
-                    : 'No screenshots scanned yet'
+                    ? 'No matching photos found'
+                    : 'No photos yet'
                 }
                 description={
                   searchResults !== null
                     ? 'Try a different keyword or clear the search filter.'
-                    : 'Your library starts clean after login. Click Scan My Screenshots whenever you want to classify photos.'
+                    : 'Choose a folder via the folder picker to preview images and classify them 100% offline on-device.'
                 }
                 action={
                   searchResults !== null ? (
@@ -700,9 +699,9 @@ export function HomeDashboardPage() {
                       <Button
                         variant="primary"
                         size="md"
-                        leftIcon={<ScanLine className="h-4 w-4" />}
+                        leftIcon={<FolderOpen className="h-4 w-4" />}
                       >
-                        Scan My Screenshots
+                        Select Folder
                       </Button>
                     </Link>
                   )
@@ -776,7 +775,7 @@ export function HomeDashboardPage() {
                 <EmptyState
                   icon={<CalendarClock className="h-6 w-6" />}
                   title="No upcoming reminders"
-                  description="Create reminders from dated screenshots or the Reminders module."
+                  description="Create reminders from dated photos or the Reminders module."
                   action={
                     <Button
                       variant="secondary"
@@ -815,9 +814,9 @@ export function HomeDashboardPage() {
         open={confirmDismissOpen}
         onClose={() => setConfirmDismissOpen(false)}
         onConfirm={handleConfirmDismiss}
-        title="Dismiss all scanned screenshots?"
-        description="Removes all scanned screenshots from SnapTask folders, categories, and temporary server copies while leaving original photos untouched."
-        confirmLabel="Dismiss All"
+        title="Dismiss scanned photos?"
+        description="This removes all scanned photos from SnapTask folders, categories, and browser cache. Original photos on your device remain untouched."
+        confirmLabel="Dismiss all"
         cancelLabel="Cancel"
         tone="danger"
         isLoading={isDismissing}

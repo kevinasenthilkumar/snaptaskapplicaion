@@ -13,23 +13,23 @@ const ONBOARDING_STEPS = [
     description:
       'Tickets, travel passes, bills, receipts, shopping, recipes, study notes, chats, and maps are classified automatically by SnapTask AI.',
     icon: CalendarClock,
-    note: 'You can move any screenshot between folders anytime — and SnapTask learns from your corrections.',
+    note: 'You can move any photo between folders anytime — and SnapTask learns from your corrections.',
   },
   {
     eyebrow: '02 · Keep & Protect',
     title: 'Your important memories stay safe.',
     description:
-      'Favorite or mark important screenshots as Kept so cleanup rules never touch them. Everything else uses a 30-day Recently Deleted safety net.',
+      'Favorite or mark important photos as Kept so cleanup rules never touch them. Everything else uses a 30-day Recently Deleted safety net.',
     icon: Bookmark,
-    note: 'Both Android and Web share your exact MySQL library and protection rules.',
+    note: 'Both Android and Web share your MySQL account, settings, and streaks while keeping photos strictly on-device.',
   },
   {
-    eyebrow: '03 · Web Upload Scanner',
-    title: 'Upload from your computer anytime.',
+    eyebrow: '03 · Local Folder Scanner',
+    title: 'Select a folder from your device anytime.',
     description:
-      'Drag and drop PNG, JPEG, or WebP screenshots in the web scanner to run server-side OCR, date extraction, duplicate checks, and semantic indexing.',
+      'Choose a local folder or select PNG, JPEG, or WebP photos in the scanner to run 100% client-side OCR, date extraction, and AI sorting right in your browser.',
     icon: UploadCloud,
-    note: 'Ready to enter your workspace or upload your first batch.',
+    note: 'Ready to enter your workspace or select your first folder.',
   },
 ] as const
 

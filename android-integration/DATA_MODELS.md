@@ -1,265 +1,112 @@
-# SnapTask Android Data Models & Contracts
+# SnapTask Android Data Models & Storage Reference
 
-This document contains production Kotlin code for Remote DTOs, Room Database Entities, Clean Domain Models, and Mapping Functions.
+This document describes the actual data models implemented in the SnapTask Android application (`app/`).
 
 ---
 
-## 1. Remote DTOs (Data Transfer Objects)
+## 1. Local SAF & SQLite Models
+
+### 1.1 `SafImageItem` & `SafFolderPreview` (`data/local/SafFolderManager.kt`)
+Represents images discovered strictly inside the user-selected SAF directory tree:
 
 ```kotlin
-package com.example.snaptask.data.remote.dto
-
-import com.google.gson.annotations.SerializedName
-
-data class ApiResponse<T>(
-    @SerializedName("success") val success: Boolean,
-    @SerializedName("message") val message: String,
-    @SerializedName("data") val data: T?,
-    @SerializedName("errors") val errors: Map<String, List<String>> = emptyMap(),
-    @SerializedName("meta") val meta: Map<String, Any> = emptyMap(),
+data class SafImageItem(
+    val id: Long, // Deterministic positive 64-bit SHA-256 hash of SAF Document URI
+    val contentUri: String,
+    val displayName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val lastModified: Long,
+    val relativeFolder: String,
 )
 
-data class AuthResponseDto(
-    @SerializedName("user") val user: UserDto,
-    @SerializedName("access_token") val accessToken: String,
-    @SerializedName("refresh_token") val refreshToken: String,
-    @SerializedName("expires_in") val expiresIn: Long,
+data class SafFolderPreview(
+    val treeUri: String,
+    val folderName: String,
+    val images: List<SafImageItem>,
+    val skippedUnsupportedCount: Int,
+    val subfoldersScanned: Int,
+    val permissionError: String? = null,
 )
+```
 
-data class UserDto(
-    @SerializedName("id") val id: Long,
-    @SerializedName("email") val email: String,
-    @SerializedName("name") val name: String,
-    @SerializedName("avatar_url") val avatarUrl: String?,
-)
+### 1.2 `LocalScreenshotEntity` (`data/local/LocalScreenshotEntity.kt`)
+Stored locally in `AppDatabase` (`SQLiteOpenHelper`, database `snaptask_local.db`, table `local_screenshots`):
 
-data class ScreenshotDto(
-    @SerializedName("id") val id: Long,
-    @SerializedName("local_media_id") val localMediaId: String?,
-    @SerializedName("file_name") val fileName: String,
-    @SerializedName("file_url") val fileUrl: String,
-    @SerializedName("file_size") val fileSize: Long,
-    @SerializedName("file_size_formatted") val fileSizeFormatted: String,
-    @SerializedName("category") val category: String,
-    @SerializedName("classification_confidence") val confidence: Float,
-    @SerializedName("ocr_text") val ocrText: String?,
-    @SerializedName("extracted_title") val extractedTitle: String?,
-    @SerializedName("extracted_date") val extractedDate: String?,
-    @SerializedName("extracted_time") val extractedTime: String?,
-    @SerializedName("extracted_location") val extractedLocation: String?,
-    @SerializedName("extracted_amount") val extractedAmount: Double?,
-    @SerializedName("extracted_currency") val extractedCurrency: String?,
-    @SerializedName("status") val status: String,
-    @SerializedName("is_kept") val isKept: Boolean,
-    @SerializedName("captured_at") val capturedAt: String?,
-    @SerializedName("uploaded_at") val uploadedAt: String?,
-)
-
-data class DatedItemDto(
-    @SerializedName("id") val id: Long,
-    @SerializedName("screenshot_id") val screenshotId: Long,
-    @SerializedName("title") val title: String,
-    @SerializedName("description") val description: String?,
-    @SerializedName("category") val category: String,
-    @SerializedName("event_date") val eventDate: String,
-    @SerializedName("event_time") val eventTime: String?,
-    @SerializedName("location") val location: String?,
-    @SerializedName("amount") val amount: Double?,
-    @SerializedName("currency") val currency: String?,
-    @SerializedName("priority") val priority: String,
-    @SerializedName("status") val status: String,
-    @SerializedName("is_kept") val isKept: Boolean,
-    @SerializedName("image_url") val imageUrl: String?,
-)
-
-data class NonDatedItemDto(
-    @SerializedName("id") val id: Long,
-    @SerializedName("screenshot_id") val screenshotId: Long,
-    @SerializedName("title") val title: String,
-    @SerializedName("description") val description: String?,
-    @SerializedName("category") val category: String,
-    @SerializedName("content_text") val contentText: String?,
-    @SerializedName("is_favorite") val isFavorite: Boolean,
-    @SerializedName("color_label") val colorLabel: String,
-    @SerializedName("is_kept") val isKept: Boolean,
-    @SerializedName("image_url") val imageUrl: String?,
-    @SerializedName("tags") val tags: List<TagDto> = emptyList(),
-)
-
-data class TagDto(
-    @SerializedName("id") val id: Long,
-    @SerializedName("name") val name: String,
-    @SerializedName("color") val color: String,
-)
-
-data class ReminderDto(
-    @SerializedName("id") val id: Long,
-    @SerializedName("dated_item_id") val datedItemId: Long?,
-    @SerializedName("title") val title: String,
-    @SerializedName("note") val note: String?,
-    @SerializedName("trigger_at") val triggerAt: String,
-    @SerializedName("status") val status: String,
-)
-
-data class TrashItemDto(
-    @SerializedName("id") val id: Long,
-    @SerializedName("screenshot_id") val screenshotId: Long,
-    @SerializedName("original_title") val originalTitle: String?,
-    @SerializedName("original_category") val originalCategory: String,
-    @SerializedName("file_size_formatted") val fileSizeFormatted: String,
-    @SerializedName("days_left") val daysLeft: Int,
-    @SerializedName("image_url") val imageUrl: String?,
-)
-
-data class DashboardSummaryDto(
-    @SerializedName("total_screenshots") val totalScreenshots: Int,
-    @SerializedName("dated_screenshots_count") val datedCount: Int,
-    @SerializedName("non_dated_screenshots_count") val nonDatedCount: Int,
-    @SerializedName("cleanable_screenshots_count") val cleanableCount: Int,
-    @SerializedName("estimated_reclaimable_storage_mb") val reclaimableMb: Double,
-    @SerializedName("overdue_reminders_count") val overdueRemindersCount: Int,
-    @SerializedName("upcoming_reminders_count") val upcomingRemindersCount: Int,
-    @SerializedName("recent_screenshots") val recentScreenshots: List<ScreenshotDto>,
+```kotlin
+data class LocalScreenshotEntity(
+    val id: Long, // Deterministic ID derived from SAF Document URI
+    val contentUri: String,
+    val displayName: String,
+    val capturedAt: Long,
+    val size: Long,
+    val ocrStatus: String, // PENDING, DONE, FAILED
+    val ocrText: String? = null, // Intentionally left null after on-device classification
+    val category: String = "Other",
+    val eventDate: String? = null,
+    val eventTime: String? = null,
+    val confidence: Float = 0f,
+    val backendId: Long? = null, // Always null during offline SAF processing
+    val status: String = "active", // active, kept, trashed
+    val extractedTitle: String? = null,
+    val extractedDescription: String? = null,
+    val extractedLocation: String? = null,
+    val extractedAmount: Double? = null,
+    val extractedCurrency: String? = "INR",
+    val summary: String? = null,
+    val isSensitive: Boolean = false,
+    val sensitiveTypes: String? = null,
+    val alternativesJson: String? = null,
+    val duplicateGroupId: String? = null,
+    val userCorrectedCategory: String? = null,
 )
 ```
 
 ---
 
-## 2. Domain Models (Pure Kotlin)
+## 2. On-Device AI Classification Models (`data/ai/`)
 
 ```kotlin
-package com.example.snaptask.domain.model
-
-enum class ScreenshotCategory { Dated, NonDated, Unclassified }
-
-data class DatedScreenshot(
-    val id: Long,
-    val screenshotId: Long,
-    val title: String,
-    val category: String, // Tickets, Travel, Booking, etc.
-    val eventDate: String,
-    val eventTime: String?,
-    val location: String?,
-    val amountFormatted: String?,
-    val isKept: Boolean,
-    val imageUrl: String?,
-)
-
-data class NonDatedScreenshot(
-    val id: Long,
-    val screenshotId: Long,
-    val title: String,
-    val category: String, // Shopping, Recipes, Receipts, Ideas
-    val contentSummary: String?,
-    val isFavorite: Boolean,
-    val colorLabel: String,
-    val isKept: Boolean,
-    val imageUrl: String?,
-    val tags: List<String>,
-)
-
-data class ReminderItem(
-    val id: Long,
-    val title: String,
-    val triggerDateTime: String,
-    val isOverdue: Boolean,
-    val note: String?,
-)
-
-data class TrashRecord(
-    val id: Long,
-    val screenshotId: Long,
-    val title: String,
+data class AlternativeCategory(
     val category: String,
-    val sizeText: String,
-    val daysRemaining: Int,
-    val imageUrl: String?,
+    val confidence: Float,
+)
+
+data class ClassificationResult(
+    val category: String, // One of the 10 trained SnapTask classes
+    val confidence: Float,
+    val title: String? = null,
+    val eventDate: String? = null,
+    val alternatives: List<AlternativeCategory> = emptyList(),
 )
 ```
+
+The model asset `app/src/main/assets/snaptask_classifier_model.json` stores:
+- `classes`: 10 trained categories (`Bills & Payments`, `Chats & Social`, `Food & Recipes`, `Maps & Places`, `Other`, `Receipts & Orders`, `Shopping`, `Study & Notes`, `Tickets`, `Travel`)
+- `vocabulary`: 2,992 TF-IDF unigram/bigram indices
+- `idf`: IDF weights per term
+- `folds`: 3 cross-validation folds containing `LogisticRegression` weights (`coef`, `intercept`) and `_SigmoidCalibration` slopes/intercepts (`a`, `b`)
 
 ---
 
-## 3. Room Entities & DAOs
+## 3. SQLite Gamification Tables (`data/local/AppDatabase.kt`)
 
-```kotlin
-package com.example.snaptask.data.local.entity
+`AppDatabase` manages the following local SQLite tables (with zero Room annotation processing):
+- `local_screenshots`
+- `local_game_sessions`
+- `local_cleanup_decisions`
+- `local_puzzle_results`
+- `local_game_streak`
+- `local_streak_days`
+- `local_puzzle_history`
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-
-@Entity(tableName = "screenshots_cache")
-data class ScreenshotEntity(
-    @PrimaryKey val id: Long,
-    val localMediaId: String?,
-    val fileName: String,
-    val fileUrl: String,
-    val category: String,
-    val title: String?,
-    val eventDate: String?,
-    val isKept: Boolean,
-    val uploadedAt: String?,
-)
-
-@Entity(tableName = "dated_items_cache")
-data class DatedItemEntity(
-    @PrimaryKey val id: Long,
-    val screenshotId: Long,
-    val title: String,
-    val category: String,
-    val eventDate: String,
-    val eventTime: String?,
-    val location: String?,
-    val amount: Double?,
-    val currency: String?,
-    val isKept: Boolean,
-    val imageUrl: String?,
-)
-```
+All tables are wiped via `clearAllTables()` when a user creates a new account, switches users on login, or logs out.
 
 ---
 
-## 4. DTO-to-Domain Mappers
+## 4. Network DTOs (`data/network/`)
 
-```kotlin
-package com.example.snaptask.data.mapper
-
-import com.example.snaptask.data.remote.dto.DatedItemDto
-import com.example.snaptask.data.remote.dto.NonDatedItemDto
-import com.example.snaptask.domain.model.DatedScreenshot
-import com.example.snaptask.domain.model.NonDatedScreenshot
-
-fun DatedItemDto.toDomain(): DatedScreenshot {
-    val formattedAmount = if (amount != null && currency != null) {
-        if (currency == "USD") "$${amount}" else "${amount} ${currency}"
-    } else null
-
-    return DatedScreenshot(
-        id = id,
-        screenshotId = screenshotId,
-        title = title,
-        category = category.replaceFirstChar { it.uppercase() },
-        eventDate = eventDate,
-        eventTime = eventTime,
-        location = location,
-        amountFormatted = formattedAmount,
-        isKept = isKept,
-        imageUrl = imageUrl,
-    )
-}
-
-fun NonDatedItemDto.toDomain(): NonDatedScreenshot {
-    return NonDatedScreenshot(
-        id = id,
-        screenshotId = screenshotId,
-        title = title,
-        category = category.replaceFirstChar { it.uppercase() },
-        contentSummary = contentText?.take(80),
-        isFavorite = isFavorite,
-        colorLabel = colorLabel,
-        isKept = isKept,
-        imageUrl = imageUrl,
-        tags = tags.map { it.name },
-    )
-}
-```
-
+- **Auth (`AuthModels.kt`)**: `LoginRequest`, `RegisterRequest`, `RefreshTokenRequest`, `ChangePasswordRequest`, `UpdateProfileRequest`, `AuthResponse`, `UserDto`.
+- **Account / Reminders / Notifications / Settings (`Models.kt`)**: `ReminderDto`, `CreateReminderRequest`, `SnoozeReminderRequest`, `NotificationDto`, `UnreadCountDto`, `UserSettingsDto`, `AutomationSettingsDto`, `CleanupRuleDto`, `CreateCleanupRuleRequest`.
+- **Local Dashboard Stats (`ScreenshotStatsDto`)**: Computed locally in `ScreenshotRepository.getStats()` from SQLite `local_screenshots` without network requests.
+- **Game Sync (`GameNetworkModels.kt`)**: `GameStreakDto`, `GeneratePuzzleRequest`, `PuzzleDto`, `CompleteCleanupRequest`, `CompletePuzzleRequest` (screenshot cleanup decisions themselves are kept strictly local in `local_cleanup_decisions` and are never uploaded).

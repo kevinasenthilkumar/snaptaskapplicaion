@@ -146,7 +146,7 @@ export function DesignSystemPage() {
         ) : (
           <>
             <StatCard
-              label="Total Screenshots"
+              label="Total Photos"
               value="248"
               hint="10 AI categories active"
               icon={<Sparkles className="h-5 w-5" />}
@@ -215,7 +215,7 @@ export function DesignSystemPage() {
               onClick={() =>
                 showToast({
                   tone: 'success',
-                  title: 'Screenshot categorized',
+                  title: 'Photo categorized',
                   description: 'AI filed your boarding pass into Tickets.',
                 })
               }
@@ -253,7 +253,7 @@ export function DesignSystemPage() {
           </div>
 
           <InfoNote>
-            Kept screenshots remain protected across scheduled cleanup sweeps and can always be
+            Kept photos remain protected across scheduled cleanup sweeps and can always be
             restored from Recently Deleted for 30 days.
           </InfoNote>
         </Card>
@@ -359,10 +359,10 @@ export function DesignSystemPage() {
       <EmptyState
         icon={<UploadCloud className="h-6 w-6" />}
         title="No unreviewed duplicates"
-        description="When exact or near-duplicate screenshots are uploaded, grouped comparison cards will appear here."
+        description="When exact or near-duplicate photos are scanned locally, grouped comparison cards will appear here."
         action={
           <Button variant="secondary" size="sm">
-            Scan New Screenshots
+            Select Folder
           </Button>
         }
       />
@@ -399,7 +399,7 @@ export function DesignSystemPage() {
           <Select
             label="Item scope"
             options={[
-              { value: 'dated', label: 'Dated screenshots' },
+              { value: 'dated', label: 'Dated photos' },
               { value: 'non_dated', label: 'Non-dated vault' },
               { value: 'receipts', label: 'Receipts & orders' },
             ]}
@@ -418,7 +418,7 @@ export function DesignSystemPage() {
             description: 'Demo item can be restored for 30 days.',
           })
         }}
-        title="Move 3 screenshots to trash?"
+        title="Move 3 photos to trash?"
         description="They will remain recoverable in Recently Deleted for 30 days before permanent deletion."
         confirmLabel="Move 3 to trash"
       />

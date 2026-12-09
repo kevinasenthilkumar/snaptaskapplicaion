@@ -101,7 +101,7 @@ export function CleanupReviewPage() {
       setConfirmOpen(false)
       showToast({
         tone: 'success',
-        title: `Moved ${result.deleted_count} screenshots to Trash`,
+        title: `Moved ${result.deleted_count} photos to Trash`,
         description: `Reclaimed ${result.space_reclaimed_mb.toFixed(2)} MB safely.`,
       })
       reload()
@@ -181,7 +181,7 @@ export function CleanupReviewPage() {
               <CheckCircle2 className="h-5 w-5 text-success" />
               <div className="text-sm">
                 <p className="font-semibold text-white">
-                  Cleanup complete: {lastSummary.deleted_count} screenshots moved to Recently Deleted
+                  Cleanup complete: {lastSummary.deleted_count} photos moved to Recently Deleted
                 </p>
                 <p className="text-xs text-slate-muted">
                   Freed {lastSummary.space_reclaimed_mb.toFixed(2)} MB · Recoverable for 30 days.
@@ -247,7 +247,7 @@ export function CleanupReviewPage() {
         <EmptyState
           icon={<ShieldCheck className="h-6 w-6" />}
           title="Everything looks clean"
-          description="No screenshots currently meet expiration or 7-day cleanup rules."
+          description="No photos currently meet expiration or 7-day cleanup rules."
         />
       ) : (
         <div className="space-y-4">
@@ -294,7 +294,7 @@ export function CleanupReviewPage() {
 
                   <ProtectedScreenshotThumb
                     screenshotId={item.id}
-                    alt={item.extracted_title || `Screenshot ${item.id}`}
+                    alt={item.extracted_title || `Photo ${item.id}`}
                     className="h-40 w-full rounded-xl border border-midnight-border"
                   />
 
@@ -304,7 +304,7 @@ export function CleanupReviewPage() {
                       {item.event_date ? <Badge tone="slate">{item.event_date}</Badge> : null}
                     </div>
                     <p className="truncate text-sm font-semibold text-white">
-                      {item.extracted_title || `Screenshot #${item.id}`}
+                      {item.extracted_title || `Photo #${item.id}`}
                     </p>
                     <p className="text-xs text-slate-muted">{item.reason}</p>
                   </div>
@@ -334,7 +334,7 @@ export function CleanupReviewPage() {
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleConfirmCleanup}
-        title={`Move ${selectedIds.length} screenshots to Recently Deleted?`}
+        title={`Move ${selectedIds.length} photos to Recently Deleted?`}
         description={`This will reclaim ${selectedMb} MB from active folders. Items remain recoverable for 30 days inside Recently Deleted.`}
         confirmLabel="Move to Trash"
         tone="danger"

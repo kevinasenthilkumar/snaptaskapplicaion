@@ -41,7 +41,7 @@ export function ScreenshotDetailPage() {
   const [shot, setShot] = useState<Screenshot | null>(null)
   const [loading, setLoading] = useState(isValidId)
   const [loadError, setLoadError] = useState<string | null>(
-    isValidId ? null : 'Invalid screenshot ID.'
+    isValidId ? null : 'Invalid photo ID.'
   )
 
   const [editTitle, setEditTitle] = useState('')
@@ -74,7 +74,7 @@ export function ScreenshotDetailPage() {
           : 'Other'
         setEditCategory(normalizedCat)
         setEditDate(item.extracted_date || '')
-        setRemTitle(item.extracted_title || item.file_name || 'Screenshot reminder')
+        setRemTitle(item.extracted_title || item.file_name || 'Photo reminder')
       })
       .catch((error) => {
         if (active) setLoadError(normalizeApiError(error).message)
@@ -210,8 +210,8 @@ export function ScreenshotDetailPage() {
     return (
       <EmptyState
         icon={<AlertTriangle className="h-6 w-6 text-danger" />}
-        title="Screenshot unavailable"
-        description={loadError || 'This screenshot could not be loaded.'}
+        title="Photo unavailable"
+        description={loadError || 'This photo could not be loaded.'}
         action={
           <Link to={ROUTES.DATED_LIBRARY}>
             <Button variant="primary" size="md">
@@ -293,7 +293,7 @@ export function ScreenshotDetailPage() {
                 <div>
                   <p className="text-sm font-medium text-white">Keep &amp; Protect</p>
                   <p className="text-xs text-slate-muted">
-                    Protected screenshots are excluded from automatic cleanup.
+                    Protected photos are excluded from automatic cleanup.
                   </p>
                 </div>
               </div>
@@ -397,7 +397,7 @@ export function ScreenshotDetailPage() {
         open={confirmTrashOpen}
         onClose={() => setConfirmTrashOpen(false)}
         onConfirm={handleMoveToTrash}
-        title="Move screenshot to trash?"
+        title="Move photo to trash?"
         description="It will remain recoverable inside Recently Deleted for 30 days before permanent removal."
         confirmLabel="Move to Trash"
         tone="danger"

@@ -143,7 +143,7 @@ export function AutomationSettingsPage() {
               <div>
                 <p className="text-sm font-medium text-white">Require Explicit Consent</p>
                 <p className="text-xs text-slate-muted">
-                  Confirm before moving any flagged screenshots to Recently Deleted.
+                  Confirm before moving any flagged photos to Recently Deleted.
                 </p>
               </div>
               <Switch checked={requiresConsent} onChange={setRequiresConsent} />

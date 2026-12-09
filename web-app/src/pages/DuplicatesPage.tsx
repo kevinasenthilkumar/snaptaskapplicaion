@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, Copy, RefreshCw, ScanLine, Trash2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Copy, FolderOpen, RefreshCw, Trash2 } from 'lucide-react'
 import { PocketDollMascot } from '@/components/PocketDollMascot'
 import { ProtectedScreenshotThumb } from '@/components/ProtectedScreenshotThumb'
 import {
@@ -103,7 +103,7 @@ export function DuplicatesPage() {
                 <div className="flex items-center gap-2">
                   <Badge tone="amber">{badgeLabel}</Badge>
                   <span className="text-xs text-slate-muted">
-                    {group.screenshots?.length ?? group.ids?.length ?? 0} similar screenshots
+                    {group.screenshots?.length ?? group.ids?.length ?? 0} similar photos
                   </span>
                 </div>
                 {group.file_hash ? (
@@ -174,7 +174,7 @@ export function DuplicatesPage() {
       <SectionHeader
         eyebrow="Deduplication"
         title="Duplicate Inspector"
-        subtitle="Review exact SHA-256 and perceptual near-duplicate screenshot clusters."
+        subtitle="Review exact SHA-256 and perceptual near-duplicate photo clusters."
         action={
           <div className="flex items-center gap-3">
             <PocketDollMascot size="md" />
@@ -214,11 +214,11 @@ export function DuplicatesPage() {
         <EmptyState
           icon={<Copy className="h-6 w-6" />}
           title="No duplicate clusters detected"
-          description="Your SnapTask library has no exact or perceptual near-duplicate screenshots right now."
+          description="Your SnapTask library has no exact or near-duplicate photos right now."
           action={
             <Link to={ROUTES.SCAN}>
-              <Button variant="primary" size="md" leftIcon={<ScanLine className="h-4 w-4" />}>
-                Scan My Screenshots
+              <Button variant="primary" size="md" leftIcon={<FolderOpen className="h-4 w-4" />}>
+                Select Folder
               </Button>
             </Link>
           }
