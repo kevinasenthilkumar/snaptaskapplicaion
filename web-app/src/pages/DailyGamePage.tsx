@@ -32,12 +32,40 @@ import {
 } from '@/components/ui'
 import { useToast } from '@/hooks/useToast'
 import { gameService, normalizeApiError, screenshotService } from '@/services'
-import type { GameSession, GameStreak, GeneratedPuzzle, Screenshot } from '@/types/api'
+import type { GameSession, GameStreak, GeneratedPuzzle, PuzzleQuestion, Screenshot } from '@/types/api'
 import { cn } from '@/utilities/cn'
 import { listAllUserScreenshots } from '@/utilities/libraryDismiss'
 import { ROUTES } from '@/utilities/navigation'
 
-type ChallengeStage = 'lobby' | 'puzzle' | 'cleanup' | 'summary'
+type ChallengeStage = 'lobby' | 'puzzle' | 'cleanup' | 'quiz' | 'quiz_summary' | 'summary'
+type GameDifficulty = 'easy' | 'medium' | 'hard'
+
+const DATABASE_GAME_CATEGORIES: Array<{ id: string; label: string; desc: string }> = [
+  { id: 'picture_puzzles', label: 'Picture Puzzles', desc: 'Visual diagrams & interactive puzzles' },
+  { id: 'general_knowledge', label: 'General Knowledge', desc: 'World trivia, science & landmarks' },
+  { id: 'logical_reasoning', label: 'Logical Reasoning', desc: 'Deduction & analytical problems' },
+  { id: 'riddles', label: 'Riddles', desc: 'Lateral thinking brain teasers' },
+  { id: 'pattern_recognition', label: 'Pattern Recognition', desc: 'Visual & numeric sequence completion' },
+  { id: 'ai_related', label: 'AI-Related Questions', desc: 'Machine learning & neural concepts' },
+  { id: 'odd_one_out', label: 'Odd One Out', desc: 'Spot the item that differs' },
+  { id: 'missing_piece', label: 'Missing Piece', desc: 'Complete the visual matrix clue' },
+  { id: 'guess_object', label: 'Guess the Object', desc: 'Identify the everyday object' },
+  { id: 'image_identification', label: 'Image Identification', desc: 'Inspect image cards & clues' },
+]
+
+function resolveAssetUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  if (raw.startsWith('/')) return raw
+  try {
+    const parsed = new URL(raw)
+    if (parsed.pathname.startsWith('/assets/')) {
+      return parsed.pathname
+    }
+  } catch {
+    // Keep original URL
+  }
+  return raw
+}
 
 interface JigsawPieceMeta {
   id: number
@@ -88,12 +116,7 @@ function getJigsawPieces(puzzle: GeneratedPuzzle): JigsawPieceMeta[] {
       symbol: opt.symbol || '🧩',
     }))
   }
-  return [
-    { id: 0, label: 'Mascot Head', symbol: '🧸' },
-    { id: 1, label: 'Magic Sparkles', symbol: '✨' },
-    { id: 2, label: 'Halo & Shield', symbol: '🛡️' },
-    { id: 3, label: 'Pocket Vault', symbol: '🔐' },
-  ]
+  return []
 }
 
 export function DailyGamePage() {
@@ -106,8 +129,19 @@ export function DailyGamePage() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [stage, setStage] = useState<ChallengeStage>('lobby')
+  const [difficulty, setDifficulty] = useState<GameDifficulty>('medium')
+  const [selectedCategory, setSelectedCategory] = useState<string>('general_knowledge')
   const [session, setSession] = useState<GameSession | null>(null)
   const [starting, setStarting] = useState(false)
+
+  // Quiz Challenge mode (10 MySQL categories)
+  const [quizQuestions, setQuizQuestions] = useState<PuzzleQuestion[]>([])
+  const [quizIndex, setQuizIndex] = useState(0)
+  const [quizPickedOption, setQuizPickedOption] = useState<string | null>(null)
+  const [quizSubmitted, setQuizSubmitted] = useState(false)
+  const [quizCorrectCount, setQuizCorrectCount] = useState(0)
+  const [quizScore, setQuizScore] = useState(0)
+  const [startingQuiz, setStartingQuiz] = useState(false)
 
   // Stage 1: Single visual puzzle
   const [puzzle, setPuzzle] = useState<GeneratedPuzzle | null>(null)
@@ -186,7 +220,7 @@ export function DailyGamePage() {
         'CLEANUP',
         Math.max(1, selectedBatch.length)
       )
-      const generated = await gameService.generatePuzzle('medium', started.id)
+      const generated = await gameService.generatePuzzle(difficulty, started.id)
 
       setSession(started)
       setPuzzle(generated)
@@ -210,6 +244,81 @@ export function DailyGamePage() {
     } finally {
       setStarting(false)
     }
+  }
+
+  async function handleStartCategoryQuiz() {
+    setStartingQuiz(true)
+    try {
+      const started = await gameService.startSession('PUZZLE', 5)
+      const res = await gameService.getQuestions(selectedCategory, difficulty, 5)
+      const questions = res.questions ?? []
+      if (questions.length === 0) {
+        showToast({
+          tone: 'error',
+          title: 'No questions returned',
+          description: `No ${difficulty} records found in MySQL for ${selectedCategory}.`,
+        })
+        return
+      }
+      setSession(started)
+      setQuizQuestions(questions)
+      setQuizIndex(0)
+      setQuizPickedOption(null)
+      setQuizSubmitted(false)
+      setQuizCorrectCount(0)
+      setQuizScore(0)
+      setStage('quiz')
+    } catch (error) {
+      showToast({
+        tone: 'error',
+        title: 'Could not load database questions',
+        description: normalizeApiError(error).message,
+      })
+    } finally {
+      setStartingQuiz(false)
+    }
+  }
+
+  function handleSubmitQuizOption() {
+    const q = quizQuestions[quizIndex]
+    if (!q || !quizPickedOption || quizSubmitted) return
+    const isCorrect = quizPickedOption.trim().toLowerCase() === q.correct_answer.trim().toLowerCase()
+    const pts = difficulty === 'easy' ? 10 : difficulty === 'medium' ? 20 : 30
+    setQuizSubmitted(true)
+    if (isCorrect) {
+      setQuizCorrectCount((c) => c + 1)
+      setQuizScore((s) => s + pts)
+    }
+  }
+
+  async function handleNextQuizQuestion() {
+    const nextIdx = quizIndex + 1
+    if (nextIdx < quizQuestions.length) {
+      setQuizIndex(nextIdx)
+      setQuizPickedOption(null)
+      setQuizSubmitted(false)
+      return
+    }
+    if (session) {
+      try {
+        const today = new Date().toISOString().slice(0, 10)
+        const done = await gameService.completePuzzle({
+          session_id: session.id,
+          puzzle_type: selectedCategory,
+          difficulty,
+          question_count: quizQuestions.length,
+          correct_answers: quizCorrectCount,
+          incorrect_answers: quizQuestions.length - quizCorrectCount,
+          score: quizScore,
+          client_date: today,
+        })
+        setStreak(done.streak)
+        reloadLobby()
+      } catch {
+        // Non-fatal
+      }
+    }
+    setStage('quiz_summary')
   }
 
   async function handlePuzzleSolved() {
@@ -499,11 +608,26 @@ export function DailyGamePage() {
                   Daily Puzzle &amp; 5-Photo Cleanup
                 </h2>
                 <p className="max-w-2xl text-sm leading-relaxed text-slate-muted">
-                  Complete one visual brain teaser, then decide on 5 photos from your selected
-                  folder. Tapping <span className="text-white font-medium">Keep</span> protects the
-                  photo, and tapping <span className="text-danger font-medium">Delete</span> asks OS
-                  permission and permanently removes it.
+                  Fetched directly from the shared <span className="text-white font-medium">MySQL 400-question database</span> via PHP REST API. Complete one visual puzzle, then review 5 local photos from your folder.
                 </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-xs text-slate-muted">Difficulty:</span>
+                  {(['easy', 'medium', 'hard'] as const).map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() => setDifficulty(level)}
+                      className={cn(
+                        'rounded-lg border px-2.5 py-1 text-xs font-semibold capitalize cursor-pointer',
+                        difficulty === level
+                          ? 'border-gold-primary bg-gold-primary/20 text-gold-primary'
+                          : 'border-midnight-border bg-midnight-secondary text-slate-muted hover:text-white'
+                      )}
+                    >
+                      {level}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -524,6 +648,43 @@ export function DailyGamePage() {
                   Play Daily Challenge
                 </Button>
               </div>
+            </div>
+          </Card>
+
+          <Card padding="lg" className="space-y-4">
+            <SectionHeader
+              eyebrow="MySQL 400-Record Bank"
+              title="10-Category Quiz & Visual Challenge"
+              subtitle="Play 5 live non-repeating questions fetched straight from MySQL across all 10 game types."
+              action={
+                <Button
+                  variant="primary"
+                  size="md"
+                  leftIcon={<Brain className="h-4 w-4" />}
+                  onClick={handleStartCategoryQuiz}
+                  isLoading={startingQuiz}
+                >
+                  Start 5-Question Round
+                </Button>
+              }
+            />
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+              {DATABASE_GAME_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={cn(
+                    'rounded-xl border p-3 text-left transition-colors cursor-pointer',
+                    selectedCategory === cat.id
+                      ? 'border-gold-primary bg-gold-primary/15 text-white'
+                      : 'border-midnight-border bg-midnight-secondary text-slate-muted hover:border-gold-primary/40 hover:text-white'
+                  )}
+                >
+                  <p className="text-xs font-semibold text-white">{cat.label}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-muted line-clamp-2">{cat.desc}</p>
+                </button>
+              ))}
             </div>
           </Card>
 
@@ -554,8 +715,15 @@ export function DailyGamePage() {
             <p className="text-sm text-slate-muted">{puzzle.instructions}</p>
           </div>
 
-          {featuredSymbol || puzzleClue || puzzleDiagram || puzzleSequence ? (
+          {resolveAssetUrl(puzzle.image_url) || featuredSymbol || puzzleClue || puzzleDiagram || puzzleSequence ? (
             <div className="rounded-2xl border border-midnight-border bg-midnight-secondary p-4 space-y-2 text-center">
+              {resolveAssetUrl(puzzle.image_url) ? (
+                <img
+                  src={resolveAssetUrl(puzzle.image_url)!}
+                  alt={puzzle.title}
+                  className="mx-auto h-20 w-20 rounded-xl object-contain"
+                />
+              ) : null}
               {featuredSymbol ? <div className="text-4xl">{featuredSymbol}</div> : null}
               {puzzleSequence ? (
                 <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-medium text-white">
@@ -759,6 +927,112 @@ export function DailyGamePage() {
             </div>
           </Card>
         )
+      ) : stage === 'quiz' && quizQuestions[quizIndex] ? (
+        (() => {
+          const q = quizQuestions[quizIndex]
+          const imgSrc = resolveAssetUrl(q.image_url)
+          return (
+            <Card elevated padding="lg" className="mx-auto max-w-2xl space-y-5">
+              <div className="flex items-center justify-between">
+                <Badge tone="gold" icon={<Brain className="h-3.5 w-3.5" />}>
+                  {selectedCategory.replace(/_/g, ' ')} · Question {quizIndex + 1} of {quizQuestions.length} ({q.difficulty})
+                </Badge>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-semibold text-gold-primary">{quizScore} pts</span>
+                  <Button variant="ghost" size="sm" onClick={() => setStage('lobby')}>
+                    Exit
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-midnight-border bg-midnight-secondary p-5 space-y-3">
+                {imgSrc ? (
+                  <img
+                    src={imgSrc}
+                    alt={q.title || 'Question visual'}
+                    className="mx-auto h-24 w-24 rounded-xl object-contain"
+                  />
+                ) : null}
+                <h2 className="text-lg font-semibold text-white">{q.question}</h2>
+                {q.visual_hint ? (
+                  <p className="rounded-xl border border-gold-primary/30 bg-gold-primary/10 px-3 py-2 text-sm font-medium text-gold-primary">
+                    {q.visual_hint}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-2.5">
+                {q.options.map((opt, idx) => {
+                  const chosen = quizPickedOption === opt
+                  const isCorrectOpt = opt.trim().toLowerCase() === q.correct_answer.trim().toLowerCase()
+                  return (
+                    <button
+                      key={`${opt}-${idx}`}
+                      type="button"
+                      disabled={quizSubmitted}
+                      onClick={() => setQuizPickedOption(opt)}
+                      className={cn(
+                        'w-full rounded-2xl border p-4 text-left text-sm font-medium transition-colors cursor-pointer',
+                        quizSubmitted && isCorrectOpt
+                          ? 'border-success bg-success/15 text-success'
+                          : quizSubmitted && chosen && !isCorrectOpt
+                            ? 'border-danger bg-danger/15 text-danger'
+                            : chosen
+                              ? 'border-gold-primary bg-gold-primary/15 text-white'
+                              : 'border-midnight-border bg-midnight-secondary text-white hover:border-gold-primary/45'
+                      )}
+                    >
+                      <span className="mr-2 font-bold text-gold-primary">
+                        {String.fromCharCode(65 + idx)}.
+                      </span>
+                      {opt}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {quizSubmitted ? (
+                <div className="rounded-2xl border border-midnight-border bg-midnight-secondary p-4 space-y-1">
+                  <p className="text-xs font-semibold text-gold-primary">Explanation</p>
+                  <p className="text-sm text-slate-muted">{q.explanation}</p>
+                </div>
+              ) : null}
+
+              <div className="flex justify-end">
+                {!quizSubmitted ? (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    disabled={!quizPickedOption}
+                    onClick={handleSubmitQuizOption}
+                  >
+                    Submit Answer
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="lg" onClick={() => void handleNextQuizQuestion()}>
+                    {quizIndex + 1 >= quizQuestions.length ? 'See Quiz Results' : 'Next Question'}
+                  </Button>
+                )}
+              </div>
+            </Card>
+          )
+        })()
+      ) : stage === 'quiz_summary' ? (
+        <EmptyState
+          icon={<Trophy className="h-7 w-7 text-gold-primary" />}
+          title={`Score: ${quizScore} pts (${quizCorrectCount}/${quizQuestions.length})`}
+          description={`Current streak: ${streak?.current_streak ?? 1} day(s) · Category: ${selectedCategory.replace(/_/g, ' ')} (${difficulty}).`}
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button variant="primary" onClick={() => setStage('lobby')}>
+                Back to Challenge Lobby
+              </Button>
+              <Link to={ROUTES.GAME_STREAK}>
+                <Button variant="secondary">View Streak Calendar</Button>
+              </Link>
+            </div>
+          }
+        />
       ) : (
         <EmptyState
           icon={<CheckCircle2 className="h-7 w-7 text-success" />}

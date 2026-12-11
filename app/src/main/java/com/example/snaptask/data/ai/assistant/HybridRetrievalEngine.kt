@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 data class RetrievalMatchResult(
     val entity: IndexedPhotoEntity,
@@ -46,12 +47,21 @@ data class HybridRetrievalResponse(
 class HybridRetrievalEngine(
     private val textEmbedder: QueryTextEmbedder,
     private val uriAccessibilityChecker: (String) -> Boolean = { true },
+    private val minRelevanceThreshold: Float = MIN_RELEVANCE_THRESHOLD,
 ) {
+
+    private data class OcrScoreDetail(
+        val score: Float,
+        val reasons: List<String>,
+        val matchedCoreCount: Int,
+        val totalNonLocCore: Int,
+        val matchedLocation: Boolean,
+    )
 
     suspend fun search(
         rawQuery: String,
         candidates: List<IndexedPhotoEntity>,
-        maxResults: Int = 12,
+        maxResults: Int? = null,
     ): HybridRetrievalResponse {
         val startedNs = System.nanoTime()
         val parsed = QueryUnderstandingEngine.parse(rawQuery)
@@ -111,12 +121,14 @@ class HybridRetrievalEngine(
                 EmbeddingBinaryCodec.cosineSimilarity(queryEmbedding, txtVec)
             } else 0f
 
-            // Map cosine similarities into calibrated [0, 1] confidence band
-            // Dual-encoder cross-modal cosine scores typically occupy ~0.12..0.44 for strong matches.
-            val normVisual = scaleCosine(rawImgCos, minFloor = 0.12f, maxCeil = 0.44f)
-            val normTextVec = scaleCosine(rawTxtCos, minFloor = 0.28f, maxCeil = 0.72f)
+            // Map cosine similarities into calibrated [0, 1] band without saturating unrelated
+            // dual-encoder neighbours (~0.30..0.45) to 100%.
+            val normVisual = scaleCosine(rawImgCos, minFloor = 0.20f, maxCeil = 0.56f)
+            val normTextVec = scaleCosine(rawTxtCos, minFloor = 0.30f, maxCeil = 0.78f)
 
-            val (ocrScore, ocrReasons) = computeOcrAndKeywordScore(parsed, item)
+            val ocrDetail = computeOcrAndKeywordScore(parsed, item)
+            val ocrScore = ocrDetail.score
+            val ocrReasons = ocrDetail.reasons
             val (catScore, catReason) = computeCategoryScore(parsed, item)
             val (metaScore, metaReasons) = computeMetadataScore(parsed, item)
 
@@ -125,28 +137,27 @@ class HybridRetrievalEngine(
                 hasVectors = modelUsed && (imgVec != null || txtVec != null),
                 visualSim = normVisual,
                 textSim = normTextVec,
-                ocrScore = ocrScore,
+                ocrDetail = ocrDetail,
                 catScore = catScore,
                 metaScore = metaScore,
                 item = item,
-            )
+            ).coerceIn(0f, 1f)
 
-            // Reject weak unrelated items using intent-appropriate calibrated thresholds
-            val threshold = when {
-                !modelUsed -> MIN_SCORE_OCR_ONLY
-                parsed.needsDocumentText && ocrScore == 0f && catScore == 0f && normVisual < 0.48f -> 0.34f
-                parsed.intent == SearchIntent.PEOPLE_PHOTO_SEARCH || parsed.intent == SearchIntent.VISUAL_SEARCH -> MIN_SCORE_VISUAL
-                else -> MIN_SCORE_HYBRID
-            }
+            val finalPercent = (finalScore * 100f).roundToInt()
+            val minPercent = (minRelevanceThreshold * 100f).roundToInt()
 
-            if (finalScore >= threshold) {
+            if (finalScore > minRelevanceThreshold && finalPercent > minPercent) {
                 val reasons = mutableListOf<String>()
                 reasons.addAll(ocrReasons)
-                if (normVisual >= 0.35f) {
-                    reasons.add("Visual semantic match (${(normVisual * 100).toInt()}%)")
+                if (normVisual >= 0.65f) {
+                    reasons.add("Strong visual similarity")
+                } else if (normVisual >= 0.40f) {
+                    reasons.add("Visual semantic match")
                 }
-                if (normTextVec >= 0.40f && ocrReasons.isEmpty()) {
-                    reasons.add("Text semantic match (${(normTextVec * 100).toInt()}%)")
+                if (normTextVec >= 0.65f && ocrReasons.isEmpty()) {
+                    reasons.add("Strong text meaning match")
+                } else if (normTextVec >= 0.40f && ocrReasons.isEmpty()) {
+                    reasons.add("Text semantic match")
                 }
                 if (catReason != null) reasons.add(catReason)
                 reasons.addAll(metaReasons)
@@ -155,15 +166,14 @@ class HybridRetrievalEngine(
                 }
 
                 val label = when {
-                    finalScore >= 0.72f -> "Strong match"
-                    finalScore >= 0.48f -> "Likely match"
-                    else -> "Possible match"
+                    finalScore >= 0.80f -> "Strong match"
+                    else -> "Relevant match"
                 }
 
                 scored.add(
                     RetrievalMatchResult(
                         entity = item,
-                        finalScore = finalScore.coerceIn(0f, 1f),
+                        finalScore = finalScore,
                         visualSimilarity = normVisual,
                         textSimilarity = normTextVec,
                         ocrLexicalScore = ocrScore,
@@ -177,15 +187,16 @@ class HybridRetrievalEngine(
             }
         }
 
-        val ranked = scored.sortedWith(
+        val sorted = scored.sortedWith(
             compareByDescending<RetrievalMatchResult> { it.finalScore }
                 .thenByDescending { it.ocrLexicalScore }
                 .thenByDescending { it.entity.capturedAtMs }
-        ).take(maxResults)
+        )
+        val ranked = if (maxResults != null && maxResults > 0) sorted.take(maxResults) else sorted
 
         val topScore = ranked.firstOrNull()?.finalScore ?: 0f
         val secondScore = ranked.getOrNull(1)?.finalScore ?: 0f
-        val isAmbiguous = ranked.size >= 2 && (topScore < 0.56f || (topScore - secondScore) < 0.06f && topScore < 0.72f)
+        val isAmbiguous = ranked.size >= 2 && (topScore - secondScore) < 0.06f && topScore < 0.78f
 
         val clarification = when {
             ranked.isEmpty() -> null
@@ -201,15 +212,7 @@ class HybridRetrievalEngine(
             else -> null
         }
 
-        val emptyMessage = if (ranked.isEmpty()) {
-            if (!modelUsed && (parsed.intent == SearchIntent.VISUAL_SEARCH || parsed.intent == SearchIntent.PEOPLE_PHOTO_SEARCH)) {
-                "No matching photo found using OCR alone. Download the EmbeddingGemma 2 visual model above to search photos without text (dogs, friends, birthday, etc.)."
-            } else {
-                "No matching photo found for \"${parsed.rawQuery}\" in your indexed folder. Try broader terms or index additional folders."
-            }
-        } else {
-            null
-        }
+        val emptyMessage = if (ranked.isEmpty()) EMPTY_RESULTS_MESSAGE else null
 
         val elapsed = (System.nanoTime() - startedNs) / 1_000_000L
         return HybridRetrievalResponse(
@@ -227,7 +230,7 @@ class HybridRetrievalEngine(
     private fun computeOcrAndKeywordScore(
         parsed: ParsedQuery,
         item: IndexedPhotoEntity,
-    ): Pair<Float, List<String>> {
+    ): OcrScoreDetail {
         val hay = buildString {
             append(item.ocrText).append(' ')
             append(item.displayName).append(' ')
@@ -235,10 +238,20 @@ class HybridRetrievalEngine(
             append(item.extractedLocation.orEmpty())
         }.lowercase(Locale.ROOT)
 
-        if (hay.isBlank()) return 0f to emptyList()
+        val nonLocCore = parsed.coreKeywords.filter { it !in parsed.locations }
+        if (hay.isBlank()) {
+            return OcrScoreDetail(
+                score = 0f,
+                reasons = emptyList(),
+                matchedCoreCount = 0,
+                totalNonLocCore = nonLocCore.size,
+                matchedLocation = false,
+            )
+        }
 
         val reasons = mutableListOf<String>()
         var score = 0f
+        var matchedLocation = false
 
         // Location / destination exact or alias hit (e.g., Bangalore / Bengaluru / SBC)
         if (parsed.locations.isNotEmpty()) {
@@ -247,22 +260,34 @@ class HybridRetrievalEngine(
                 aliases.any { term -> containsWordOrPhrase(hay, term) }
             }
             if (matchedLocations.isNotEmpty()) {
+                matchedLocation = true
                 score += 0.36f
                 reasons.add("Matched location: ${matchedLocations.joinToString(", ") { it.replaceFirstChar { c -> c.titlecase(Locale.ROOT) } }}")
             } else if (parsed.needsDocumentText) {
-                // Document query specified destination not found in this document
-                score -= 0.08f
+                score -= 0.12f
             }
         }
 
         // Core query keywords
-        if (parsed.coreKeywords.isNotEmpty()) {
-            val matchedCore = parsed.coreKeywords.filter { kw ->
-                kw !in parsed.locations && containsWordOrPhrase(hay, kw)
-            }
-            val ratio = matchedCore.size.toFloat() / parsed.coreKeywords.size.toFloat()
+        var matchedCoreCount = 0
+        if (nonLocCore.isNotEmpty()) {
+            val matchedCore = nonLocCore.filter { kw -> containsWordOrPhrase(hay, kw) }
+            matchedCoreCount = matchedCore.size
+            val ratio = matchedCoreCount.toFloat() / nonLocCore.size.toFloat()
             if (matchedCore.isNotEmpty()) {
-                score += (ratio * 0.42f)
+                val coreWeight = if (parsed.locations.isEmpty()) 0.72f else 0.42f
+                score += (ratio * coreWeight)
+                if (parsed.locations.isEmpty() && nonLocCore.size >= 2 && matchedCoreCount == nonLocCore.size) {
+                    score += 0.14f
+                }
+                if (nonLocCore.size >= 2) {
+                    val hasAdjacentPhrase = (0 until nonLocCore.size - 1).any { idx ->
+                        containsWordOrPhrase(hay, "${nonLocCore[idx]} ${nonLocCore[idx + 1]}")
+                    }
+                    if (hasAdjacentPhrase) {
+                        score += 0.14f
+                    }
+                }
                 reasons.add("OCR keywords: ${matchedCore.take(4).joinToString(", ")}")
             }
         }
@@ -270,7 +295,7 @@ class HybridRetrievalEngine(
         // Synonym / document-domain expansion hits (e.g., IRCTC/PNR for "railway reservation")
         if (parsed.expandedOcrTerms.isNotEmpty()) {
             val synonymHits = parsed.expandedOcrTerms
-                .filter { it !in parsed.locations && containsWordOrPhrase(hay, it) }
+                .filter { it !in parsed.locations && it !in nonLocCore && containsWordOrPhrase(hay, it) }
                 .distinct()
             if (synonymHits.isNotEmpty()) {
                 val boost = (synonymHits.size.coerceAtMost(4) * 0.07f)
@@ -283,12 +308,18 @@ class HybridRetrievalEngine(
 
         // Suppress document-heavy bills/tickets when user specifically asks for a personal/pet photo with 0 OCR cue overlap
         if (parsed.intent == SearchIntent.PEOPLE_PHOTO_SEARCH || parsed.intent == SearchIntent.VISUAL_SEARCH) {
-            if (item.ocrText.length > 180 && reasons.isEmpty()) {
+            if (item.ocrText.length > 80 && matchedCoreCount == 0 && reasons.isEmpty()) {
                 score -= 0.12f
             }
         }
 
-        return score.coerceIn(0f, 1f) to reasons
+        return OcrScoreDetail(
+            score = score.coerceIn(0f, 1f),
+            reasons = reasons,
+            matchedCoreCount = matchedCoreCount,
+            totalNonLocCore = nonLocCore.size,
+            matchedLocation = matchedLocation,
+        )
     }
 
     private fun computeCategoryScore(
@@ -366,46 +397,89 @@ class HybridRetrievalEngine(
         hasVectors: Boolean,
         visualSim: Float,
         textSim: Float,
-        ocrScore: Float,
+        ocrDetail: OcrScoreDetail,
         catScore: Float,
         metaScore: Float,
         item: IndexedPhotoEntity,
     ): Float {
+        val ocrScore = ocrDetail.score
+        val totalCore = ocrDetail.totalNonLocCore
+        val matchedCore = ocrDetail.matchedCoreCount
+
         if (!hasVectors) {
-            // Clean calibrated weights when EmbeddingGemma 2 has not yet been installed
-            return (ocrScore * 0.62f + catScore * 0.23f + metaScore * 0.15f).coerceIn(0f, 1f)
+            var offlineScore = ocrScore * 0.78f + catScore * 0.12f + metaScore * 0.10f
+            if (parsed.locations.isNotEmpty() && !ocrDetail.matchedLocation) {
+                offlineScore -= 0.25f
+            }
+            if (totalCore >= 2 && matchedCore == 0) {
+                offlineScore = 0f
+            }
+            return offlineScore.coerceIn(0f, 1f)
         }
 
         return when (parsed.intent) {
             SearchIntent.DOCUMENT_SEARCH -> {
-                val base = visualSim * 0.22f +
-                    textSim * 0.28f +
-                    ocrScore * 0.34f +
-                    catScore * 0.10f +
+                var base = visualSim * 0.20f +
+                    textSim * 0.26f +
+                    ocrScore * 0.36f +
+                    catScore * 0.12f +
                     metaScore * 0.06f
-                // If query asks for a specific destination/amount and OCR directly confirms it, reward strongly
-                if (parsed.locations.isNotEmpty() && ocrScore >= 0.50f) {
-                    (base + 0.12f).coerceIn(0f, 1f)
-                } else {
-                    base.coerceIn(0f, 1f)
+                if (ocrScore >= 0.65f && (matchedCore >= 1 || ocrDetail.matchedLocation)) {
+                    base += 0.08f
                 }
-            }
-            SearchIntent.PEOPLE_PHOTO_SEARCH, SearchIntent.VISUAL_SEARCH -> {
-                // Prioritize direct visual embedding over OCR for personal photos, pets, and birthdays
-                val docPenalty = if (item.predictedCategory in setOf("Bills & Payments", "Receipts & Orders", "Study & Notes") && ocrScore == 0f) {
-                    0.08f
-                } else 0f
-                val base = visualSim * 0.66f +
-                    textSim * 0.12f +
-                    ocrScore * 0.12f +
-                    catScore * 0.05f +
-                    metaScore * 0.05f -
-                    docPenalty
+                if (parsed.locations.isNotEmpty()) {
+                    base += if (ocrDetail.matchedLocation) 0.06f else -0.22f
+                }
+                if (totalCore >= 1 && matchedCore == 0 && metaScore < 0.45f) {
+                    base -= 0.18f
+                }
                 base.coerceIn(0f, 1f)
             }
+            SearchIntent.PEOPLE_PHOTO_SEARCH, SearchIntent.VISUAL_SEARCH -> {
+                val isDocLike = item.predictedCategory in setOf("Bills & Payments", "Receipts & Orders", "Study & Notes", "Tickets") ||
+                    (item.ocrText.length > 80 && matchedCore == 0)
+                val docPenalty = if (isDocLike) 0.25f else 0f
+                val base = if (ocrScore > 0.15f) {
+                    visualSim * 0.62f +
+                        textSim * 0.14f +
+                        ocrScore * 0.16f +
+                        catScore * 0.04f +
+                        metaScore * 0.04f
+                } else {
+                    visualSim * 0.84f +
+                        textSim * 0.08f +
+                        ocrScore * 0.03f +
+                        catScore * 0.03f +
+                        metaScore * 0.02f
+                }
+                (base - docPenalty).coerceIn(0f, 1f)
+            }
             SearchIntent.HYBRID_SEARCH -> {
-                (visualSim * 0.36f + textSim * 0.24f + ocrScore * 0.26f + catScore * 0.08f + metaScore * 0.06f)
-                    .coerceIn(0f, 1f)
+                val expectsText = totalCore >= 2 || TEXT_QUERY_CUE_WORDS.any {
+                    containsWordOrPhrase(parsed.normalizedQuery, it)
+                }
+                if (expectsText) {
+                    var base = visualSim * 0.25f +
+                        textSim * 0.25f +
+                        ocrScore * 0.38f +
+                        catScore * 0.06f +
+                        metaScore * 0.06f
+                    if (ocrScore >= 0.65f && matchedCore >= minOf(2, totalCore) && (visualSim >= 0.20f || textSim >= 0.25f)) {
+                        base += 0.10f
+                    }
+                    if (totalCore >= 2 && matchedCore == 0) {
+                        // Do not surface unrelated images just because nearest-neighbour embeddings are close
+                        val hasScreenshotWord = containsWordOrPhrase(parsed.normalizedQuery, "screenshot") ||
+                            containsWordOrPhrase(parsed.normalizedQuery, "screenshots")
+                        base -= if (item.ocrText.trim().length > 20 || hasScreenshotWord) 0.18f else 0.08f
+                    } else if (totalCore >= 3 && matchedCore == 1) {
+                        base -= 0.12f
+                    }
+                    base.coerceIn(0f, 1f)
+                } else {
+                    (visualSim * 0.72f + textSim * 0.14f + ocrScore * 0.10f + catScore * 0.04f)
+                        .coerceIn(0f, 1f)
+                }
             }
         }
     }
@@ -439,8 +513,17 @@ class HybridRetrievalEngine(
     }
 
     companion object {
-        private const val MIN_SCORE_OCR_ONLY = 0.22f
-        private const val MIN_SCORE_VISUAL = 0.24f
-        private const val MIN_SCORE_HYBRID = 0.22f
+        /**
+         * Central minimum relevance threshold (strictly > 60%).
+         * Tune this single value after testing with real images.
+         */
+        const val MIN_RELEVANCE_THRESHOLD = 0.60f
+        const val EMPTY_RESULTS_MESSAGE = "No relevant photos found. Try different keywords."
+
+        private val TEXT_QUERY_CUE_WORDS = setOf(
+            "screenshot", "screenshots", "screen", "profile", "setup", "settings",
+            "login", "signup", "register", "dashboard", "page", "app", "form",
+            "document", "certificate", "id", "card", "pdf",
+        )
     }
 }

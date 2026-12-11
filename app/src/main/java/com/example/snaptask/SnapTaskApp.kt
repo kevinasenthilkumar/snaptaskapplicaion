@@ -306,6 +306,10 @@ fun SnapTaskApp() {
     fun handleBottomTab(tab: BottomTab) {
         screen = when (tab) {
             BottomTab.Home -> Screen.HomeDashboard
+            BottomTab.AiSearch -> {
+                aiAssistantViewModel.refresh()
+                Screen.AiAssistant
+            }
             BottomTab.Library -> {
                 selectedCategory = "All"
                 Screen.DatedScreenshots
@@ -889,6 +893,7 @@ fun SnapTaskApp() {
                         screen = if (existing.eventDate != null) Screen.DatedDetail else Screen.NonDatedDetail
                     }
                 },
+                onTabSelected = ::handleBottomTab,
             )
         }
     }

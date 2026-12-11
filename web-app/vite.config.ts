@@ -24,6 +24,10 @@ export default defineConfig(({ mode }) => {
           target: backendTarget,
           changeOrigin: true,
         },
+        '/assets': {
+          target: backendTarget,
+          changeOrigin: true,
+        },
       },
     },
   }

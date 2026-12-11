@@ -1,5 +1,6 @@
 package com.example.snaptask.ui.assistant
 
+import kotlin.math.roundToInt
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -55,7 +56,9 @@ import com.example.snaptask.data.ai.assistant.ModelDownloadState
 import com.example.snaptask.data.ai.assistant.RetrievalMatchResult
 import com.example.snaptask.data.local.ai.IndexedPhotoEntity
 import com.example.snaptask.ui.components.AnimatedPocketDoll
+import com.example.snaptask.ui.components.BottomTab
 import com.example.snaptask.ui.components.DoodleBackground
+import com.example.snaptask.ui.components.SnapTaskBottomNavigation
 import com.example.snaptask.ui.components.SnapTaskPrimaryButton
 import com.example.snaptask.ui.components.SnapTaskSearchField
 import com.example.snaptask.ui.components.SnapTaskSecondaryButton
@@ -92,6 +95,7 @@ fun AiAssistantScreen(
     onStartIndexing: () -> Unit,
     onCancelIndexing: () -> Unit,
     onOpenInAppDetail: (IndexedPhotoEntity) -> Unit,
+    onTabSelected: (BottomTab) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -152,7 +156,7 @@ fun AiAssistantScreen(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "AI Photo Assistant",
+                        text = "AI Search",
                         style = SnapTaskType.AppBarTitle,
                         color = SnapTaskColors.GoldenYellow,
                     )
@@ -197,25 +201,7 @@ fun AiAssistantScreen(
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // 1. Model Installation / Runtime Card
-                ModelStatusCard(
-                    modelState = state.modelState,
-                    metrics = state.performanceMetrics,
-                    onDownload = onDownloadModel,
-                    onCancel = onCancelDownload,
-                    onDeleteModel = onDeleteModel,
-                    onOpenLicenses = { showLicensesDialog = true },
-                )
-
-                // 2. Folder & Room Vector Index Card
-                FolderIndexStatusCard(
-                    state = state,
-                    onSelectFolder = onSelectFolder,
-                    onStartIndexing = onStartIndexing,
-                    onCancelIndexing = onCancelIndexing,
-                )
-
-                // 3. Natural-Language Query Input & Quick Chips
+                // 1. Natural-Language AI Search Input & Quick Chips (always top of AI Search tab)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -226,7 +212,7 @@ fun AiAssistantScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Ask for any photo or document",
+                        text = "Search your photos on-device",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         color = SnapTaskColors.TextPrimary,
@@ -281,7 +267,7 @@ fun AiAssistantScreen(
                     }
                 }
 
-                // 4. Error Banner
+                // 2. Error Banner
                 if (!state.errorMessage.isNullOrBlank()) {
                     Column(
                         modifier = Modifier
@@ -307,7 +293,7 @@ fun AiAssistantScreen(
                     }
                 }
 
-                // 5. Loading Spinner
+                // 3. Loading Spinner
                 if (state.isSearching) {
                     Row(
                         modifier = Modifier
@@ -405,13 +391,13 @@ fun AiAssistantScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
-                                text = "No matching photo found",
+                                text = "No relevant photos found",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 color = SnapTaskColors.TextPrimary,
                             )
                             Text(
-                                text = resp.emptyStateMessage ?: "Try different keywords or index more images.",
+                                text = resp.emptyStateMessage ?: "No relevant photos found. Try different keywords.",
                                 style = SnapTaskType.Caption,
                                 color = SnapTaskColors.TextSecondary,
                             )
@@ -431,7 +417,29 @@ fun AiAssistantScreen(
                         }
                     }
                 }
+
+                // 5. Folder Index & EmbeddingGemma 2 Runtime Controls
+                FolderIndexStatusCard(
+                    state = state,
+                    onSelectFolder = onSelectFolder,
+                    onStartIndexing = onStartIndexing,
+                    onCancelIndexing = onCancelIndexing,
+                )
+
+                ModelStatusCard(
+                    modelState = state.modelState,
+                    metrics = state.performanceMetrics,
+                    onDownload = onDownloadModel,
+                    onCancel = onCancelDownload,
+                    onDeleteModel = onDeleteModel,
+                    onOpenLicenses = { showLicensesDialog = true },
+                )
             }
+
+            SnapTaskBottomNavigation(
+                selectedTab = BottomTab.AiSearch,
+                onTabSelected = onTabSelected,
+            )
         }
     }
 
@@ -727,8 +735,9 @@ private fun MatchingPhotoCard(
                         }
                     }
 
+                    val finalRelevancePercent = (match.finalScore * 100f).roundToInt()
                     Text(
-                        text = "${match.confidenceLabel} · ${(match.finalScore * 100).toInt()}%",
+                        text = "${match.confidenceLabel} · $finalRelevancePercent%",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = SnapTaskColors.GoldenYellowDark,

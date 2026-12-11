@@ -50,7 +50,6 @@ import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.components.BottomTab
 import com.example.snaptask.ui.components.DoodleBackground
 import com.example.snaptask.ui.components.SnapTaskBottomNavigation
-import com.example.snaptask.ui.components.SnapTaskSearchField
 import com.example.snaptask.ui.components.formatFileSize
 import com.example.snaptask.ui.components.getCategoryIcon
 import com.example.snaptask.ui.theme.AppFontFamily
@@ -103,7 +102,6 @@ fun HomeDashboardScreen(
     onTabSelected: (BottomTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var searchQuery by remember { mutableStateOf("") }
     var showDismissDialog by remember { mutableStateOf(false) }
     val todayFormatted = remember {
         val sdf = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault())
@@ -111,17 +109,8 @@ fun HomeDashboardScreen(
     }
 
     // Group screenshots by category
-    val categoryGroups = remember(screenshots, searchQuery) {
-        val filtered = if (searchQuery.isBlank()) screenshots
-        else screenshots.filter {
-            it.displayName.contains(searchQuery, ignoreCase = true) ||
-            it.category.contains(searchQuery, ignoreCase = true) ||
-            (it.ocrText?.contains(searchQuery, ignoreCase = true) == true) ||
-            (it.summary?.contains(searchQuery, ignoreCase = true) == true) ||
-            (it.extractedTitle?.contains(searchQuery, ignoreCase = true) == true) ||
-            (it.extractedLocation?.contains(searchQuery, ignoreCase = true) == true)
-        }
-        filtered.groupBy { it.category }
+    val categoryGroups = remember(screenshots) {
+        screenshots.groupBy { it.category }
             .toList()
             .sortedByDescending { it.second.size }
     }
@@ -176,13 +165,6 @@ fun HomeDashboardScreen(
                     // Empty state: "No screenshots yet" with button "Scan my screenshots"
                     EmptyStateCard(onScan = onStartScan)
                 } else {
-                    // Search field
-                    SnapTaskSearchField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = "Search categories or text",
-                    )
-
                     // Top summary, Dismiss & Scan Again row
                     ScanAgainBar(
                         totalCount = totalCount,
@@ -674,7 +656,7 @@ private fun AiPhotoAssistantCard(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
-                text = "AI Photo Assistant",
+                text = "AI Search",
                 style = RecordTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
                 color = SnapTaskColors.GoldenYellowLight,
             )
@@ -692,7 +674,7 @@ private fun AiPhotoAssistantCard(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(
-                text = "Ask AI",
+                text = "AI Search",
                 style = inter(12.sp, FontWeight.Bold),
                 color = SnapTaskColors.TextDark,
             )

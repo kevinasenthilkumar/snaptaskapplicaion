@@ -33,6 +33,9 @@ const ScanPage = lazy(() => import('@/pages/ScanPage').then((m) => ({ default: m
 const DatedLibraryPage = lazy(() =>
   import('@/pages/DatedLibraryPage').then((m) => ({ default: m.DatedLibraryPage }))
 )
+const AiAssistantPage = lazy(() =>
+  import('@/pages/AiAssistantPage').then((m) => ({ default: m.AiAssistantPage }))
+)
 const ScreenshotDetailPage = lazy(() =>
   import('@/pages/ScreenshotDetailPage').then((m) => ({ default: m.ScreenshotDetailPage }))
 )
@@ -103,6 +106,7 @@ export function AppRoutes() {
             <Route path="/home" element={<Navigate to={ROUTES.HOME} replace />} />
             <Route path={ROUTES.SCAN} element={<ScanPage />} />
             <Route path={ROUTES.DATED_LIBRARY} element={<DatedLibraryPage />} />
+            <Route path={ROUTES.AI_ASSISTANT} element={<AiAssistantPage />} />
             <Route path={ROUTES.SCREENSHOT_DETAIL} element={<ScreenshotDetailPage />} />
             <Route path={ROUTES.CLEANUP_REVIEW} element={<CleanupReviewPage />} />
             <Route path={ROUTES.GAME} element={<DailyGamePage />} />

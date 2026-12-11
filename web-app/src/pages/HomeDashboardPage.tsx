@@ -585,6 +585,46 @@ export function HomeDashboardPage() {
             </div>
           </Card>
 
+          {/* AI Photo Assistant Launch Card (100% Client-Side Multimodal Search) */}
+          <Card
+            elevated
+            padding="lg"
+            className="border-white/10 bg-gradient-to-r from-midnight-card to-midnight-elevated"
+          >
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-gold-primary/35 bg-gold-primary/15 text-gold-primary">
+                  <Sparkles className="h-6 w-6" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold text-white">
+                      AI Search
+                    </h2>
+                    <Badge tone="gold" icon={<Sparkles className="h-3 w-3" />}>
+                      On-Device EmbeddingGemma 2
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-muted">
+                    Ask natural-language questions like &ldquo;Find my train ticket to Bangalore&rdquo; or &ldquo;Pick my electricity bill&rdquo; to find real matching photos in your selected folder — 100% locally in your browser.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link to={ROUTES.AI_ASSISTANT}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                  >
+                    Open AI Search
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </Card>
+
           {/* Charts & Cleanup Insights Row */}
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Category Distribution Chart */}

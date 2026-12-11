@@ -1,3 +1,4 @@
+import { clearAllAssistantIndex } from '@/storage/assistantIndexDb'
 import { clearAllSnapTaskLocalData, listActiveScreenshots } from '@/storage/localScreenshotDb'
 import type { Screenshot } from '@/types/api'
 
@@ -13,5 +14,6 @@ export async function listAllUserScreenshots(): Promise<Screenshot[]> {
  * without touching any original files on the user's device.
  */
 export async function dismissAllSnapTaskScreenshots(): Promise<number> {
+  await clearAllAssistantIndex()
   return clearAllSnapTaskLocalData()
 }

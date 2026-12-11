@@ -126,6 +126,9 @@ class AiAssistantViewModel(
             _uiState.value = _uiState.value.copy(
                 performanceMetrics = multimodalEmbedder.metrics,
             )
+            if (rows.isEmpty() && safFolderManager.hasValidPersistedPermission() && !photoIndexManager.progress.value.isIndexing) {
+                photoIndexManager.startIndexingSelectedFolder(forceReindex = false)
+            }
         }
     }
 
@@ -223,7 +226,7 @@ class AiAssistantViewModel(
                 }
 
                 val response = withContext(Dispatchers.IO) {
-                    retrievalEngine.search(targetQuery, candidates, maxResults = 15)
+                    retrievalEngine.search(targetQuery, candidates)
                 }
 
                 val initErr = if (!response.modelUsed && multimodalEmbedder.lastInitError != null && modelDownloadManager.isModelReadySync()) {

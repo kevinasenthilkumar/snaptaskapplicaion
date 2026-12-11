@@ -466,10 +466,10 @@ class AiPhotoAssistantRetrievalTest {
         assertNotNull(friendsRes.peopleCountLimitationNote)
         assertTrue(friendsRes.peopleCountLimitationNote!!.contains("cannot guarantee an exact count", ignoreCase = true))
 
-        // Verify negative query returns empty rather than high false positives
+        // Verify negative query returns empty with requested friendly message
         val missingRes = engine.search("Find my medical insurance card from 2019", dataset)
         assertTrue("Unmatched query should return empty, got ${missingRes.results.map { it.entity.displayName }}", missingRes.results.isEmpty())
-        assertNotNull(missingRes.emptyStateMessage)
+        assertEquals(HybridRetrievalEngine.EMPTY_RESULTS_MESSAGE, missingRes.emptyStateMessage)
 
         val top1Accuracy = top1Hits.toDouble() / testCases.size.toDouble()
         val top3HitRate = top3Hits.toDouble() / testCases.size.toDouble()
@@ -481,6 +481,192 @@ class AiPhotoAssistantRetrievalTest {
         )
         assertEquals(testCases.size, top1Hits)
         assertEquals(testCases.size, top3Hits)
+    }
+
+    @Test
+    fun testProfileSetupScreenshotQuery_strictThresholdExcludesUnrelatedNearestNeighbours() = runBlocking {
+        val now = 1_796_900_000_000L
+        // Adversarial embedder: returns HIGH nearest-neighbour similarity for unrelated receipts/dogs/random screenshots!
+        val adversarialEmbedder = object : QueryTextEmbedder {
+            override val isAvailable: Boolean = true
+            override suspend fun embedQuery(query: String): FloatArray {
+                return EmbeddingBinaryCodec.l2Normalize(FloatArray(64) { i -> if (i == 0) 1.0f else 0f })
+            }
+        }
+        val highSimVec = conceptVector(Concept.TRAIN_TICKET to 1.0f) // raw cosine == 1.0 with queryVec above
+
+        val dataset = buildTestCollection() + listOf(
+            // Genuine SnapTask profile setup screenshot
+            IndexedPhotoEntity(
+                imageId = 901L,
+                contentUri = "content://com.android.externalstorage.documents/document/primary%3AScreenshots%2Fsnaptask_profile_setup.png",
+                displayName = "Screenshot_profile_setup.png",
+                mimeType = "image/png",
+                width = 1080,
+                height = 2400,
+                capturedAtMs = now,
+                sizeBytes = 320_000L,
+                contentFingerprint = "320000_901",
+                ocrText = "SnapTask Profile Setup Complete your profile Full Name Display Name Save Continue",
+                predictedCategory = "Other",
+                categoryConfidence = 0.72f,
+                extractedTitle = "SnapTask Profile Setup",
+                textEmbedding = highSimVec,
+                imageEmbedding = highSimVec,
+                embeddingDim = 64,
+                indexingStatus = PhotoIndexingStatus.INDEXED.name,
+                lastIndexedAtMs = now,
+            ),
+            // Unrelated receipt given rawCosine == 1.0 (worst-case false nearest neighbour!)
+            IndexedPhotoEntity(
+                imageId = 902L,
+                contentUri = "content://com.android.externalstorage.documents/document/primary%3AReceipts%2Funrelated_receipt.jpg",
+                displayName = "mart_receipt.jpg",
+                mimeType = "image/jpeg",
+                width = 900,
+                height = 1600,
+                capturedAtMs = now - 5_000L,
+                sizeBytes = 250_000L,
+                contentFingerprint = "250000_902",
+                ocrText = "Supermarket Tax Invoice Milk Bread Coffee Total Paid Rs 420 UPI",
+                predictedCategory = "Receipts & Orders",
+                categoryConfidence = 0.92f,
+                extractedTitle = "Supermarket Receipt",
+                textEmbedding = highSimVec,
+                imageEmbedding = highSimVec,
+                embeddingDim = 64,
+                indexingStatus = PhotoIndexingStatus.INDEXED.name,
+                lastIndexedAtMs = now,
+            ),
+            // Unrelated dog photo given rawCosine == 1.0 (worst-case false nearest neighbour!)
+            IndexedPhotoEntity(
+                imageId = 903L,
+                contentUri = "content://com.android.externalstorage.documents/document/primary%3APhotos%2Fdog_nn.jpg",
+                displayName = "IMG_dog_nn.jpg",
+                mimeType = "image/jpeg",
+                width = 3000,
+                height = 2000,
+                capturedAtMs = now - 8_000L,
+                sizeBytes = 1_800_000L,
+                contentFingerprint = "1800000_903",
+                ocrText = "",
+                predictedCategory = "Other",
+                categoryConfidence = 0.50f,
+                textEmbedding = highSimVec,
+                imageEmbedding = highSimVec,
+                embeddingDim = 64,
+                indexingStatus = PhotoIndexingStatus.INDEXED.name,
+                lastIndexedAtMs = now,
+            ),
+            // Random unrelated SnapTask screen (only mentions "SnapTask", NOT profile setup)
+            IndexedPhotoEntity(
+                imageId = 904L,
+                contentUri = "content://com.android.externalstorage.documents/document/primary%3AScreenshots%2Frandom_home.png",
+                displayName = "home_screen.png",
+                mimeType = "image/png",
+                width = 1080,
+                height = 2400,
+                capturedAtMs = now - 9_000L,
+                sizeBytes = 290_000L,
+                contentFingerprint = "290000_904",
+                ocrText = "SnapTask Dashboard Daily Cleanup Challenge Streaks Select Folder",
+                predictedCategory = "Other",
+                categoryConfidence = 0.70f,
+                extractedTitle = "SnapTask Home",
+                textEmbedding = highSimVec,
+                imageEmbedding = highSimVec,
+                embeddingDim = 64,
+                indexingStatus = PhotoIndexingStatus.INDEXED.name,
+                lastIndexedAtMs = now,
+            ),
+        )
+
+        val engine = HybridRetrievalEngine(adversarialEmbedder)
+        val res = engine.search("Find the profile setup screenshot of SnapTask", dataset)
+
+        assertEquals(
+            "Only genuine profile setup screenshot should pass >60%, got: ${res.results.map { "${it.entity.displayName}=${it.finalScore}" }}",
+            listOf(901L),
+            res.results.map { it.entity.imageId },
+        )
+        assertTrue(res.results.first().finalScore > HybridRetrievalEngine.MIN_RELEVANCE_THRESHOLD)
+        // Verify no misleading "Visual semantic match (100%)" sub-component percentage is emitted
+        assertFalse(res.results.first().matchReasons.any { it.contains("%") })
+    }
+
+    @Test
+    fun testStrictThresholdBoundary_andNoForced15Cap_andEmptyMessage() = runBlocking {
+        assertEquals(0.60f, HybridRetrievalEngine.MIN_RELEVANCE_THRESHOLD, 0.0001f)
+        val now = 1_796_900_000_000L
+        val unitVec = conceptVector(Concept.TRAIN_TICKET to 1.0f)
+        val embedder = object : QueryTextEmbedder {
+            override val isAvailable: Boolean = true
+            override suspend fun embedQuery(query: String): FloatArray =
+                EmbeddingBinaryCodec.l2Normalize(FloatArray(64) { i -> if (i == 0) 1.0f else 0f })
+        }
+
+        // Create 18 qualifying profile setup screenshots to prove results are NOT artificially capped at 15
+        val eighteenItems = (1..18).map { idx ->
+            IndexedPhotoEntity(
+                imageId = 2000L + idx,
+                contentUri = "content://doc/$idx.png",
+                displayName = "profile_setup_$idx.png",
+                mimeType = "image/png",
+                width = 1080,
+                height = 1920,
+                capturedAtMs = now - idx * 1000L,
+                sizeBytes = 100_000L,
+                contentFingerprint = "fp_$idx",
+                ocrText = "SnapTask Profile Setup Screen $idx",
+                predictedCategory = "Other",
+                categoryConfidence = 0.8f,
+                textEmbedding = unitVec,
+                imageEmbedding = unitVec,
+                embeddingDim = 64,
+                indexingStatus = PhotoIndexingStatus.INDEXED.name,
+                lastIndexedAtMs = now,
+            )
+        }
+
+        val engine = HybridRetrievalEngine(embedder)
+        val resAll = engine.search("Find the profile setup screenshot of SnapTask", eighteenItems)
+        assertEquals(18, resAll.results.size)
+        assertTrue(resAll.results.all { it.finalScore > 0.60f })
+        // Verify descending order
+        for (i in 0 until resAll.results.size - 1) {
+            assertTrue(resAll.results[i].finalScore >= resAll.results[i + 1].finalScore)
+        }
+
+        // Verify central configurable threshold rejects exact 60% items when threshold = 0.60f
+        val exactSixtyItem = listOf(
+            IndexedPhotoEntity(
+                imageId = 3001L,
+                contentUri = "content://doc/exact60.png",
+                displayName = "note.png",
+                mimeType = "image/png",
+                width = 1000,
+                height = 1000,
+                capturedAtMs = now,
+                sizeBytes = 50_000L,
+                contentFingerprint = "fp_60",
+                ocrText = "unrelated bill receipt text",
+                predictedCategory = "Bills & Payments",
+                categoryConfidence = 0.5f,
+                textEmbedding = unitVec,
+                imageEmbedding = unitVec,
+                embeddingDim = 64,
+                indexingStatus = PhotoIndexingStatus.INDEXED.name,
+                lastIndexedAtMs = now,
+            )
+        )
+        val highThresholdEngine = HybridRetrievalEngine(embedder, minRelevanceThreshold = 0.99f)
+        val noneQualified = highThresholdEngine.search("Find the profile setup screenshot of SnapTask", eighteenItems)
+        assertTrue(noneQualified.results.isEmpty())
+        assertEquals("No relevant photos found. Try different keywords.", noneQualified.emptyStateMessage)
+
+        val emptyResp = engine.search("Find the profile setup screenshot of SnapTask", exactSixtyItem)
+        assertTrue(emptyResp.results.isEmpty())
+        assertEquals("No relevant photos found. Try different keywords.", emptyResp.emptyStateMessage)
     }
 
     @Test

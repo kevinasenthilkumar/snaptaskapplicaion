@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import {
+  Bot,
   Flame,
   FolderOpen,
   Gamepad2,
@@ -34,6 +35,7 @@ export const SIDEBAR_SECTIONS: NavSectionConfig[] = [
       { label: 'Home Dashboard', to: ROUTES.HOME, icon: Home },
       { label: 'Select Folder', to: ROUTES.SCAN, icon: FolderOpen },
       { label: 'Category Library', to: ROUTES.DATED_LIBRARY, icon: LayoutGrid },
+      { label: 'AI Search', to: ROUTES.AI_ASSISTANT, icon: Bot },
     ],
   },
   {
@@ -64,8 +66,8 @@ export const SIDEBAR_SECTIONS: NavSectionConfig[] = [
 
 export const MOBILE_BOTTOM_TABS: NavItemConfig[] = [
   { label: 'Home', to: ROUTES.HOME, icon: Home },
+  { label: 'AI Search', to: ROUTES.AI_ASSISTANT, icon: Bot },
   { label: 'Library', to: ROUTES.DATED_LIBRARY, icon: LayoutGrid },
-  { label: 'Select Folder', to: ROUTES.SCAN, icon: FolderOpen },
   { label: 'Game', to: ROUTES.GAME, icon: Gamepad2 },
   { label: 'Settings', to: ROUTES.SETTINGS, icon: Settings },
 ]
@@ -74,6 +76,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   [ROUTES.HOME]: 'Home Dashboard',
   [ROUTES.SCAN]: 'Select Folder & AI Scan',
   [ROUTES.DATED_LIBRARY]: 'Photo Library',
+  [ROUTES.AI_ASSISTANT]: 'AI Search',
   [ROUTES.CLEANUP_REVIEW]: 'Cleanup Review',
   [ROUTES.GAME]: 'Daily Challenge',
   [ROUTES.GAME_STREAK]: 'Daily Streak Calendar',

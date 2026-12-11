@@ -1,4 +1,4 @@
-﻿package com.example.snaptask.ui.components
+package com.example.snaptask.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +28,7 @@ import com.example.snaptask.ui.theme.AppFontFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
 
 enum class BottomTab {
-    Home, Library, Settings
+    Home, AiSearch, Library, Settings
 }
 
 private val TabLabelStyle = TextStyle(
@@ -65,6 +65,12 @@ fun SnapTaskBottomNavigation(
             onClick = { onTabSelected(BottomTab.Home) },
         )
         BottomTabItem(
+            label = "AI Search",
+            iconRes = R.drawable.ic_search,
+            isSelected = selectedTab == BottomTab.AiSearch,
+            onClick = { onTabSelected(BottomTab.AiSearch) },
+        )
+        BottomTabItem(
             label = "Library",
             iconRes = R.drawable.ic_nav_library,
             isSelected = selectedTab == BottomTab.Library,
@@ -92,7 +98,7 @@ private fun BottomTabItem(
             .clip(shape)
             .background(if (isSelected) SnapTaskColors.GoldenSoft else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -105,6 +111,7 @@ private fun BottomTabItem(
         Text(
             text = label,
             style = TabLabelStyle,
+            maxLines = 1,
             color = if (isSelected) SnapTaskColors.GoldenYellow else SnapTaskColors.TextMuted,
         )
     }

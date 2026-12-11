@@ -35,6 +35,7 @@ import {
   type WebFolderPreview,
 } from '@/storage/localScreenshotDb'
 import type { Screenshot } from '@/types/api'
+import { webPhotoIndexManager } from '@/ai/webPhotoIndexManager'
 import { dismissAllSnapTaskScreenshots, listAllUserScreenshots } from '@/utilities/libraryDismiss'
 import { ROUTES } from '@/utilities/navigation'
 
@@ -198,6 +199,8 @@ export function ScanPage() {
     if (classifiedList.length > 0) {
       const refreshed = await listAllUserScreenshots()
       setScreenshots(refreshed)
+      // Automatically sync the local AI Photo Assistant vector + OCR index in the background
+      void webPhotoIndexManager.startIndexing(() => {}, { forceReindex: false })
       showToast({
         tone: 'success',
         title: `Classified ${classifiedList.length} photo${classifiedList.length === 1 ? '' : 's'} on-device`,
@@ -452,13 +455,22 @@ export function ScanPage() {
             <h2 className="text-base font-semibold text-white">Locally Classified Photos</h2>
             <Badge tone="slate">{screenshots.length}</Badge>
           </div>
-          <Link
-            to={ROUTES.DATED_LIBRARY}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-gold-primary hover:underline"
-          >
-            <FolderOpen className="h-3.5 w-3.5" />
-            <span>View All Category Folders</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              to={ROUTES.AI_ASSISTANT}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-gold-primary hover:underline"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Open AI Search</span>
+            </Link>
+            <Link
+              to={ROUTES.DATED_LIBRARY}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-gold-primary hover:underline"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>View All Category Folders</span>
+            </Link>
+          </div>
         </div>
 
         {loadingLibrary ? (

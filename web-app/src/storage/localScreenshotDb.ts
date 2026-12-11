@@ -224,6 +224,9 @@ async function deleteRecordById(id: number): Promise<void> {
 
 export async function clearUserLocalData(userId = getCurrentLocalUserId()): Promise<void> {
   cachedTreeHandle = null
+  void import('@/storage/assistantIndexDb')
+    .then((m) => m.clearUserAssistantIndex(userId))
+    .catch(() => {})
   const db = await openDb()
   const records = await getAllRecordsForUser(userId)
   await new Promise<void>((resolve, reject) => {

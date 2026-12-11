@@ -10,6 +10,7 @@ export const ROUTES = {
   HOME: '/',
   SCAN: '/scan',
   DATED_LIBRARY: '/library/dated',
+  AI_ASSISTANT: '/assistant',
   SCREENSHOT_DETAIL: '/screenshots/:id',
 
   // Cleanup

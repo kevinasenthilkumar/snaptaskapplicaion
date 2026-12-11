@@ -52,7 +52,6 @@ import com.example.snaptask.ui.components.AnimatedPocketDoll
 import com.example.snaptask.ui.components.BottomTab
 import com.example.snaptask.ui.components.DoodleBackground
 import com.example.snaptask.ui.components.SnapTaskBottomNavigation
-import com.example.snaptask.ui.components.SnapTaskSearchField
 import com.example.snaptask.ui.components.formatFileSize
 import com.example.snaptask.ui.components.getCategoryIcon
 import com.example.snaptask.ui.theme.AppFontFamily
@@ -94,24 +93,15 @@ fun DatedScreenshotsScreen(
     onTabSelected: (BottomTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var query by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember(initialCategory) { mutableStateOf(initialCategory) }
     var showDismissDialog by remember { mutableStateOf(false) }
 
-    val filteredItems = remember(items, query, selectedCategoryFilter) {
-        var list = if (query.isBlank()) items
-        else items.filter {
-            it.displayName.contains(query, ignoreCase = true) ||
-            it.category.contains(query, ignoreCase = true) ||
-            (it.ocrText?.contains(query, ignoreCase = true) == true) ||
-            (it.summary?.contains(query, ignoreCase = true) == true) ||
-            (it.extractedTitle?.contains(query, ignoreCase = true) == true) ||
-            (it.extractedLocation?.contains(query, ignoreCase = true) == true)
+    val filteredItems = remember(items, selectedCategoryFilter) {
+        if (selectedCategoryFilter == "All") {
+            items
+        } else {
+            items.filter { it.category.equals(selectedCategoryFilter, ignoreCase = true) }
         }
-        if (selectedCategoryFilter != "All") {
-            list = list.filter { it.category.equals(selectedCategoryFilter, ignoreCase = true) }
-        }
-        list
     }
 
     val totalSize = remember(filteredItems) {
@@ -275,15 +265,6 @@ fun DatedScreenshotsScreen(
                         Spacer(Modifier.height(10.dp))
                     }
 
-                    if (isFolderView || items.isNotEmpty()) {
-                        SnapTaskSearchField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = if (isFolderView) "Search in $selectedCategoryFilter" else "Search photos or text",
-                        )
-                        Spacer(Modifier.height(10.dp))
-                    }
-
                     // Pill tabs only when inspecting a folder or browsing results
                     if (isFolderView || items.isNotEmpty()) {
                         Row(
@@ -389,28 +370,6 @@ fun DatedScreenshotsScreen(
                             if (pair.size == 1) {
                                 Spacer(Modifier.weight(1f))
                             }
-                        }
-                    }
-
-                    if (query.isNotBlank() && filteredItems.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = "Matching Photos (${filteredItems.size})",
-                                style = SectionTitle,
-                                color = SnapTaskColors.TextPrimary,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
-                        items(filteredItems, key = { it.id }) { item ->
-                            val confPct = (item.confidence * 100).toInt()
-                            LibraryRecordRow(
-                                category = item.category,
-                                title = item.extractedTitle ?: item.displayName,
-                                meta = "${formatFileSize(item.size)} · $confPct% confidence",
-                                contentUri = item.contentUri,
-                                onClick = { onSelectRecord(item.id) },
-                                onDelete = { onDeleteRecord(item.id) },
-                            )
                         }
                     }
                 }

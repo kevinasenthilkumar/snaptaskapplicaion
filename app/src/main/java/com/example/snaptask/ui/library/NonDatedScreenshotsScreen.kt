@@ -42,7 +42,6 @@ import com.example.snaptask.data.network.NonDatedItemDto
 import com.example.snaptask.ui.components.BottomTab
 import com.example.snaptask.ui.components.DoodleBackground
 import com.example.snaptask.ui.components.SnapTaskBottomNavigation
-import com.example.snaptask.ui.components.SnapTaskSearchField
 import com.example.snaptask.ui.theme.InterFamily
 import com.example.snaptask.ui.theme.SnapTaskColors
 import com.example.snaptask.ui.theme.SnapTaskType
@@ -77,15 +76,7 @@ fun NonDatedScreenshotsScreen(
     onTabSelected: (BottomTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var query by remember { mutableStateOf("") }
-
-    val filteredItems = remember(items, query) {
-        if (query.isBlank()) items
-        else items.filter {
-            it.title.contains(query, ignoreCase = true) ||
-            (it.category?.contains(query, ignoreCase = true) == true)
-        }
-    }
+    val filteredItems = items
 
     DoodleBackground(modifier = modifier) {
         Column(
@@ -113,12 +104,6 @@ fun NonDatedScreenshotsScreen(
                     text = "${filteredItems.size} photos · general items without event dates",
                     style = Subtitle,
                     color = SnapTaskColors.TextSecondary,
-                )
-
-                SnapTaskSearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = "Search items, notes, ideas",
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

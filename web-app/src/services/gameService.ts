@@ -25,6 +25,28 @@ export interface CompletePuzzlePayload {
   client_date?: string
 }
 
+const RECENT_IDS_KEY = 'snaptask_web_recent_puzzle_ids'
+const RECENT_TYPES_KEY = 'snaptask_web_recent_puzzle_types'
+
+function readRecentList(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.map(String) : []
+  } catch {
+    return []
+  }
+}
+
+function recordRecentItem(key: string, value: string, maxLen: number): void {
+  try {
+    const next = [...readRecentList(key).filter((v) => v !== value), value].slice(-maxLen)
+    localStorage.setItem(key, JSON.stringify(next))
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
 export const gameService = {
   startSession(gameType: 'CLEANUP' | 'PUZZLE' = 'CLEANUP', totalItems = 5): Promise<GameSession> {
     return unwrapApi(
@@ -59,13 +81,25 @@ export const gameService = {
     return unwrapApi(apiClient.post('/game/puzzle/complete', payload))
   },
 
-  generatePuzzle(difficulty = 'medium', sessionId?: number): Promise<GeneratedPuzzle> {
-    return unwrapApi(
+  async generatePuzzle(
+    difficulty: 'easy' | 'medium' | 'hard' = 'medium',
+    sessionId?: number,
+    preferredType?: string
+  ): Promise<GeneratedPuzzle> {
+    const excludedIds = readRecentList(RECENT_IDS_KEY)
+    const excludedTypes = preferredType ? [] : readRecentList(RECENT_TYPES_KEY)
+    const puzzle = await unwrapApi<GeneratedPuzzle>(
       apiClient.post('/game/puzzle/generate', {
         difficulty,
         session_id: sessionId,
+        preferred_type: preferredType || undefined,
+        excluded_puzzle_ids: excludedIds,
+        excluded_types: excludedTypes,
       })
     )
+    recordRecentItem(RECENT_IDS_KEY, puzzle.puzzle_id, 30)
+    recordRecentItem(RECENT_TYPES_KEY, puzzle.type, 2)
+    return puzzle
   },
 
   completePuzzleStage(
@@ -88,19 +122,32 @@ export const gameService = {
     return unwrapApi(apiClient.get('/game/history'))
   },
 
-  getQuestions(
+  async getQuestions(
     puzzleType = 'general_knowledge',
-    difficulty = 'medium',
+    difficulty: 'easy' | 'medium' | 'hard' = 'medium',
     count = 5,
-    excludedIds: string[] = []
-  ): Promise<{ puzzle_type: string; difficulty: string; count: number; questions: PuzzleQuestion[] }> {
-    return unwrapApi(
-      apiClient.post('/game/questions', {
-        puzzle_type: puzzleType,
-        difficulty,
-        count,
-        excluded_ids: excludedIds,
+    extraExcludedIds: string[] = []
+  ): Promise<{ puzzle_type: string; difficulty: string; count: number; source?: string; questions: PuzzleQuestion[] }> {
+    const excluded = Array.from(new Set([...readRecentList(RECENT_IDS_KEY), ...extraExcludedIds]))
+    const res = await unwrapApi<{
+      puzzle_type: string
+      difficulty: string
+      count: number
+      source?: string
+      questions: PuzzleQuestion[]
+    }>(
+      apiClient.get('/game/questions', {
+        params: {
+          puzzle_type: puzzleType,
+          difficulty,
+          count,
+          excluded_ids: excluded.length > 0 ? excluded.join(',') : undefined,
+        },
       })
     )
+    for (const q of res.questions ?? []) {
+      recordRecentItem(RECENT_IDS_KEY, q.id, 30)
+    }
+    return res
   },
 }

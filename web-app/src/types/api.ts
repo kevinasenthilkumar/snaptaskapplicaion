@@ -549,9 +549,13 @@ export interface PuzzleOption {
 export interface GeneratedPuzzle {
   puzzle_id: string
   type: string
+  game_type?: string
+  source?: string
   title: string
   instructions: string
   images: string[]
+  image_ref?: string | null
+  image_url?: string | null
   options: PuzzleOption[]
   correct_answer: string
   difficulty: string
@@ -561,11 +565,15 @@ export interface GeneratedPuzzle {
 
 export interface PuzzleQuestion {
   id: string
+  title?: string
   question: string
   options: string[]
   correct_answer: string
   explanation: string
   difficulty: string
   type: string
-  visual_hint?: string
+  visual_subtype?: string | null
+  visual_hint?: string | null
+  image_ref?: string | null
+  image_url?: string | null
 }
