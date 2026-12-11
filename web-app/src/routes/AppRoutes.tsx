@@ -29,35 +29,16 @@ const MyProfilePage = lazy(() =>
 const HomeDashboardPage = lazy(() =>
   import('@/pages/HomeDashboardPage').then((m) => ({ default: m.HomeDashboardPage }))
 )
-const AiAssistantPage = lazy(() =>
-  import('@/pages/AiAssistantPage').then((m) => ({ default: m.AiAssistantPage }))
-)
 const ScanPage = lazy(() => import('@/pages/ScanPage').then((m) => ({ default: m.ScanPage })))
 const DatedLibraryPage = lazy(() =>
   import('@/pages/DatedLibraryPage').then((m) => ({ default: m.DatedLibraryPage }))
 )
-const NonDatedLibraryPage = lazy(() =>
-  import('@/pages/NonDatedLibraryPage').then((m) => ({ default: m.NonDatedLibraryPage }))
-)
 const ScreenshotDetailPage = lazy(() =>
   import('@/pages/ScreenshotDetailPage').then((m) => ({ default: m.ScreenshotDetailPage }))
-)
-const NonDatedDetailPage = lazy(() =>
-  import('@/pages/NonDatedDetailPage').then((m) => ({ default: m.NonDatedDetailPage }))
-)
-const DuplicatesPage = lazy(() =>
-  import('@/pages/DuplicatesPage').then((m) => ({ default: m.DuplicatesPage }))
-)
-const RemindersPage = lazy(() =>
-  import('@/pages/RemindersPage').then((m) => ({ default: m.RemindersPage }))
-)
-const NotificationsPage = lazy(() =>
-  import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
 )
 const CleanupReviewPage = lazy(() =>
   import('@/pages/CleanupReviewPage').then((m) => ({ default: m.CleanupReviewPage }))
 )
-const TrashPage = lazy(() => import('@/pages/TrashPage').then((m) => ({ default: m.TrashPage })))
 const DailyGamePage = lazy(() =>
   import('@/pages/DailyGamePage').then((m) => ({ default: m.DailyGamePage }))
 )
@@ -120,17 +101,10 @@ export function AppRoutes() {
           <Route element={<AppShellLayout />}>
             <Route path={ROUTES.HOME} element={<HomeDashboardPage />} />
             <Route path="/home" element={<Navigate to={ROUTES.HOME} replace />} />
-            <Route path={ROUTES.AI_HUB} element={<AiAssistantPage />} />
             <Route path={ROUTES.SCAN} element={<ScanPage />} />
             <Route path={ROUTES.DATED_LIBRARY} element={<DatedLibraryPage />} />
-            <Route path={ROUTES.NON_DATED_LIBRARY} element={<NonDatedLibraryPage />} />
             <Route path={ROUTES.SCREENSHOT_DETAIL} element={<ScreenshotDetailPage />} />
-            <Route path={ROUTES.NON_DATED_DETAIL} element={<NonDatedDetailPage />} />
-            <Route path={ROUTES.DUPLICATES} element={<DuplicatesPage />} />
-            <Route path={ROUTES.REMINDERS} element={<RemindersPage />} />
-            <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
             <Route path={ROUTES.CLEANUP_REVIEW} element={<CleanupReviewPage />} />
-            <Route path={ROUTES.RECENTLY_DELETED} element={<TrashPage />} />
             <Route path={ROUTES.GAME} element={<DailyGamePage />} />
             <Route path={ROUTES.GAME_STREAK} element={<StreakCalendarPage />} />
             <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />

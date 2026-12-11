@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowLeft,
-  BellPlus,
   Bookmark,
   Calendar,
   MapPin,
@@ -20,14 +19,13 @@ import {
   ConfirmDialog,
   EmptyState,
   Input,
-  Modal,
   SectionHeader,
   Select,
   SkeletonCard,
   Switch,
 } from '@/components/ui'
 import { useToast } from '@/hooks/useToast'
-import { normalizeApiError, reminderService, screenshotService } from '@/services'
+import { normalizeApiError, screenshotService } from '@/services'
 import type { Screenshot } from '@/types/api'
 import { ROUTES, SCREENSHOT_CATEGORIES } from '@/utilities/navigation'
 
@@ -51,11 +49,10 @@ export function ScreenshotDetailPage() {
   const [analyzing, setAnalyzing] = useState(false)
   const [confirmTrashOpen, setConfirmTrashOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-
-  const [reminderOpen, setReminderOpen] = useState(false)
-  const [remTitle, setRemTitle] = useState('')
-  const [remAt, setRemAt] = useState('')
-  const [creatingReminder, setCreatingReminder] = useState(false)
+  const [deletePermStatus, setDeletePermStatus] = useState<{
+    hasFsAccess: boolean
+    priorGranted: boolean
+  }>({ hasFsAccess: false, priorGranted: false })
 
   useEffect(() => {
     if (!isValidId) return
@@ -74,7 +71,14 @@ export function ScreenshotDetailPage() {
           : 'Other'
         setEditCategory(normalizedCat)
         setEditDate(item.extracted_date || '')
-        setRemTitle(item.extracted_title || item.file_name || 'Photo reminder')
+        screenshotService
+          .checkPermanentDeletePermission(item.id)
+          .then((res) => {
+            if (active) setDeletePermStatus(res)
+          })
+          .catch(() => {
+            if (active) setDeletePermStatus({ hasFsAccess: false, priorGranted: false })
+          })
       })
       .catch((error) => {
         if (active) setLoadError(normalizeApiError(error).message)
@@ -151,50 +155,49 @@ export function ScreenshotDetailPage() {
     }
   }
 
-  async function handleMoveToTrash() {
+  async function handlePermanentDelete() {
     if (!shot) return
     setDeleting(true)
     try {
-      await screenshotService.moveToTrash(shot.id)
+      const res = await screenshotService.permanentDeleteWithOsPermission(shot.id)
       setConfirmTrashOpen(false)
       showToast({
         tone: 'info',
-        title: 'Moved to Recently Deleted',
-        description: 'You can restore it anytime within 30 days.',
+        title: res.deletedFromDisk
+          ? 'Photo permanently deleted from device'
+          : 'Photo permanently deleted',
+        description: res.deletedFromDisk
+          ? 'The image file was removed directly from your selected folder.'
+          : 'Removed permanently from SnapTask local storage.',
       })
-      navigate(ROUTES.RECENTLY_DELETED, { replace: true })
+      navigate(ROUTES.DATED_LIBRARY, { replace: true })
     } catch (error) {
-      showToast({
-        tone: 'error',
-        title: 'Could not move to trash',
-        description: normalizeApiError(error).message,
-      })
+      const msg = error instanceof Error ? error.message : ''
+      if (msg === 'OS_PERMISSION_DENIED') {
+        showToast({
+          tone: 'warning',
+          title: 'Permission cancelled',
+          description: 'OS write permission was denied. Your photo remains intact on your device.',
+        })
+      } else {
+        showToast({
+          tone: 'error',
+          title: 'Permanent delete failed',
+          description: normalizeApiError(error).message,
+        })
+      }
     } finally {
       setDeleting(false)
     }
   }
 
-  async function handleCreateReminder(event: FormEvent) {
-    event.preventDefault()
-    if (!remTitle.trim() || !remAt) return
-    setCreatingReminder(true)
-    try {
-      await reminderService.create({
-        title: remTitle.trim(),
-        trigger_at: remAt.replace('T', ' ') + (remAt.length === 16 ? ':00' : ''),
-        note: shot?.summary || undefined,
-      })
-      setReminderOpen(false)
-      showToast({ tone: 'success', title: 'Reminder scheduled' })
-    } catch (error) {
-      showToast({
-        tone: 'error',
-        title: 'Reminder failed',
-        description: normalizeApiError(error).message,
-      })
-    } finally {
-      setCreatingReminder(false)
+  function handleDeleteButtonClick() {
+    if (!shot) return
+    if (deletePermStatus.hasFsAccess && !deletePermStatus.priorGranted) {
+      void handlePermanentDelete()
+      return
     }
+    setConfirmTrashOpen(true)
   }
 
   if (loading) {
@@ -245,20 +248,13 @@ export function ScreenshotDetailPage() {
             Re-analyze AI
           </Button>
           <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<BellPlus className="h-3.5 w-3.5" />}
-            onClick={() => setReminderOpen(true)}
-          >
-            Set Reminder
-          </Button>
-          <Button
             variant="danger"
             size="sm"
             leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-            onClick={() => setConfirmTrashOpen(true)}
+            onClick={handleDeleteButtonClick}
+            isLoading={deleting}
           >
-            Move to Trash
+            Delete
           </Button>
         </div>
       </div>
@@ -362,44 +358,17 @@ export function ScreenshotDetailPage() {
         </div>
       </div>
 
-      <Modal
-        open={reminderOpen}
-        onClose={() => setReminderOpen(false)}
-        title="Schedule Reminder"
-        description="Trigger a notification before cleanup or deadline."
-      >
-        <form onSubmit={handleCreateReminder} className="space-y-4">
-          <Input
-            label="Reminder Title"
-            value={remTitle}
-            onChange={(e) => setRemTitle(e.target.value)}
-            required
-          />
-          <Input
-            label="Remind At"
-            type="datetime-local"
-            value={remAt}
-            onChange={(e) => setRemAt(e.target.value)}
-            required
-          />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setReminderOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" isLoading={creatingReminder}>
-              Create Reminder
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
       <ConfirmDialog
         open={confirmTrashOpen}
         onClose={() => setConfirmTrashOpen(false)}
-        onConfirm={handleMoveToTrash}
-        title="Move photo to trash?"
-        description="It will remain recoverable inside Recently Deleted for 30 days before permanent removal."
-        confirmLabel="Move to Trash"
+        onConfirm={() => void handlePermanentDelete()}
+        title="Permanently delete this photo?"
+        description={
+          deletePermStatus.hasFsAccess
+            ? `This will permanently delete "${shot?.file_name ?? 'this photo'}" from your selected folder and SnapTask. This cannot be undone.`
+            : `This will permanently delete "${shot?.file_name ?? 'this photo'}" from SnapTask. Use Select Folder in Chrome or Edge to delete files directly from your device folder.`
+        }
+        confirmLabel="Delete Permanently"
         tone="danger"
         isLoading={deleting}
       />

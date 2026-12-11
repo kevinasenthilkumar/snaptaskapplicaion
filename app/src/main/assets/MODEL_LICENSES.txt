@@ -1,0 +1,34 @@
+SnapTask On-Device AI Open-Source Model & SDK Notices
+=======================================================
+
+1. EmbeddingGemma 2 (Text-Vision 440M, LiteRT-LM Format)
+- Upstream Model: Google DeepMind - google/embeddinggemma-2
+- Packaged Variant: litert-community/embeddinggemma-2-text-vision-440m-litert-lm
+- File: embeddinggemma-2-text-vision-440m.litertlm (387,710,976 bytes)
+- SHA-256: 92dcbea108899e5d6e30d919b0744f90d9967e80c67a4ab5503ac16d54f62eb0
+- Model Weights License: Apache License, Version 2.0
+- Source: https://huggingface.co/litert-community/embeddinggemma-2-text-vision-440m-litert-lm
+- Upstream Card: https://huggingface.co/google/embeddinggemma-2
+- Attribution: Contains EmbeddingGemma 2 by Google DeepMind (arXiv:2610.37364).
+
+2. MediaPipe Tasks Retrieval & LiteRT-LM Android SDK
+- Artifacts:
+  - com.google.mediapipe:tasks-retrieval:1.3.0
+  - com.google.mediapipe:tasks-core:1.3.0
+  - com.google.ai.edge.litertlm:litertlm-android:0.17.0-alpha1
+- License: Apache License, Version 2.0
+- Documentation: https://developers.google.com/edge/mediapipe/solutions/retrieval/universal_embedder
+
+3. Apache License, Version 2.0 Summary
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+these files except in compliance with the License. You may obtain a copy of the
+License at http://www.apache.org/licenses/LICENSE-2.0
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied.
+
+4. On-Device Screenshot Classifier & OCR
+- Google ML Kit Text Recognition (com.google.mlkit:text-recognition:16.0.1)
+  Bundled on-device Latin script recognizer; subject to Google APIs Terms of Service.
+- SnapTask Classifier (snaptask_classifier_model.json): Exported scikit-learn TF-IDF +
+  Calibrated Logistic Regression executed purely on-device in Kotlin.

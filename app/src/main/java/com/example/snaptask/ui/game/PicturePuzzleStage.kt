@@ -21,12 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.snaptask.R
 import com.example.snaptask.data.game.JigsawQuadrantPiece
 import com.example.snaptask.data.game.VisualPuzzleModel
@@ -42,24 +44,13 @@ private val BorderColor = Color(0xFF232A3B)
 
 @Composable
 fun PicturePuzzleStage(
-    puzzle: VisualPuzzleModel?,
+    puzzle: VisualPuzzleModel,
     onPuzzleCompleted: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-
-    // Fallback if puzzle is not yet loaded
-    val activePuzzle = remember(puzzle) {
-        puzzle ?: VisualPuzzleModel(
-            puzzleId = "default_mascot",
-            type = VisualPuzzleType.JIGSAW,
-            title = "Mascot Jigsaw Puzzle",
-            instructions = "Tap tiles to swap adjacent quadrants until the picture is restored.",
-            correctAnswer = "0,1,2,3",
-            explanation = "Great job! The SnapTask mascot is perfectly assembled."
-        )
-    }
+    val activePuzzle = puzzle
 
     var isSolved by remember(activePuzzle.puzzleId) { mutableStateOf(false) }
     var celebrationMessage by remember(activePuzzle.puzzleId) { mutableStateOf("") }
@@ -555,6 +546,17 @@ private fun MissingPieceView(
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!puzzle.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = puzzle.imageUrl,
+                        contentDescription = puzzle.title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .padding(bottom = 8.dp),
+                    )
+                }
                 Text(
                     text = clue,
                     style = SnapTaskType.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
@@ -668,6 +670,17 @@ private fun CardQuestionView(
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!puzzle.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = puzzle.imageUrl,
+                        contentDescription = puzzle.title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .padding(bottom = 8.dp),
+                    )
+                }
                 Text(
                     text = clue,
                     style = SnapTaskType.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),

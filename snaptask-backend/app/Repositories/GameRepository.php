@@ -294,4 +294,155 @@ class GameRepository
             return false;
         }
     }
+
+    /**
+     * Fetches randomized active questions from `game_questions` filtered by game type and difficulty,
+     * excluding recently displayed `external_key` values when possible.
+     */
+    public function fetchQuestions(
+        string $gameType,
+        string $difficulty,
+        int $count,
+        array $excludedKeys = [],
+        bool $excludeJigsaw = true
+    ): array {
+        $where = ['is_active = 1'];
+        $params = [];
+
+        if ($gameType !== '' && $gameType !== 'all') {
+            if ($gameType === 'jigsaw') {
+                $where[] = 'visual_subtype = ?';
+                $params[] = 'jigsaw';
+            } else {
+                $where[] = 'game_type = ?';
+                $params[] = $gameType;
+                if ($excludeJigsaw && $gameType === 'picture_puzzles') {
+                    $where[] = "(visual_subtype IS NULL OR visual_subtype <> 'jigsaw')";
+                }
+            }
+        } elseif ($excludeJigsaw) {
+            $where[] = "(visual_subtype IS NULL OR visual_subtype <> 'jigsaw')";
+        }
+
+        if ($difficulty !== '' && $difficulty !== 'all' && $difficulty !== 'any') {
+            $where[] = 'difficulty = ?';
+            $params[] = $difficulty;
+        }
+
+        $baseSql = 'SELECT * FROM game_questions WHERE ' . implode(' AND ', $where);
+        $rows = [];
+
+        // Pass 1: Prioritize unseen questions not in excludedKeys
+        if (!empty($excludedKeys)) {
+            $placeholders = implode(',', array_fill(0, count($excludedKeys), '?'));
+            $sql1 = $baseSql . " AND external_key NOT IN ({$placeholders}) ORDER BY RAND() LIMIT " . (int)$count;
+            $stmt1 = $this->pdo->prepare($sql1);
+            $stmt1->execute(array_merge($params, array_values($excludedKeys)));
+            $rows = $stmt1->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } else {
+            $sql1 = $baseSql . ' ORDER BY RAND() LIMIT ' . (int)$count;
+            $stmt1 = $this->pdo->prepare($sql1);
+            $stmt1->execute($params);
+            $rows = $stmt1->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+
+        // Pass 2: If fewer unseen rows than requested count remain, top up without duplicating Pass 1 rows
+        if (count($rows) < $count) {
+            $needed = $count - count($rows);
+            $alreadyPicked = array_column($rows, 'external_key');
+            if (!empty($alreadyPicked)) {
+                $ph = implode(',', array_fill(0, count($alreadyPicked), '?'));
+                $sql2 = $baseSql . " AND external_key NOT IN ({$ph}) ORDER BY RAND() LIMIT " . (int)$needed;
+                $stmt2 = $this->pdo->prepare($sql2);
+                $stmt2->execute(array_merge($params, $alreadyPicked));
+            } else {
+                $sql2 = $baseSql . ' ORDER BY RAND() LIMIT ' . (int)$needed;
+                $stmt2 = $this->pdo->prepare($sql2);
+                $stmt2->execute($params);
+            }
+            $extra = $stmt2->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $rows = array_merge($rows, $extra);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Fetches one randomized visual puzzle record from `game_questions`, honoring preferred/excluded types
+     * and recently served `external_key` values.
+     */
+    public function fetchRandomVisualPuzzle(
+        ?string $preferredType,
+        string $difficulty,
+        array $excludedKeys = [],
+        array $excludedTypes = []
+    ): ?array {
+        $where = ['is_active = 1', 'visual_subtype IS NOT NULL'];
+        $params = [];
+
+        if ($preferredType !== null && $preferredType !== '' && $preferredType !== 'all') {
+            if ($preferredType === 'jigsaw') {
+                $where[] = 'visual_subtype = ?';
+                $params[] = 'jigsaw';
+            } elseif ($preferredType === 'picture_puzzles') {
+                $where[] = 'game_type = ?';
+                $params[] = 'picture_puzzles';
+            } else {
+                $where[] = '(visual_subtype = ? OR game_type = ?)';
+                $params[] = $preferredType;
+                $params[] = $preferredType;
+            }
+        }
+
+        if ($difficulty !== '' && $difficulty !== 'all' && $difficulty !== 'any') {
+            $where[] = 'difficulty = ?';
+            $params[] = $difficulty;
+        }
+
+        $candidatesSql = static function (bool $filterTypes, bool $filterKeys) use ($where, $params, $excludedTypes, $excludedKeys): array {
+            $w = $where;
+            $p = $params;
+            if ($filterTypes && !empty($excludedTypes)) {
+                $ph = implode(',', array_fill(0, count($excludedTypes), '?'));
+                $w[] = "visual_subtype NOT IN ({$ph})";
+                $p = array_merge($p, array_values($excludedTypes));
+            }
+            if ($filterKeys && !empty($excludedKeys)) {
+                $ph = implode(',', array_fill(0, count($excludedKeys), '?'));
+                $w[] = "external_key NOT IN ({$ph})";
+                $p = array_merge($p, array_values($excludedKeys));
+            }
+            return ['SELECT * FROM game_questions WHERE ' . implode(' AND ', $w) . ' ORDER BY RAND() LIMIT 1', $p];
+        };
+
+        $attempts = [
+            [true, true],
+            [false, true],
+            [true, false],
+            [false, false],
+        ];
+
+        foreach ($attempts as [$useTypes, $useKeys]) {
+            [$sql, $execParams] = $candidatesSql($useTypes, $useKeys);
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($execParams);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    public function getGameQuestionStats(): array
+    {
+        $stmt = $this->pdo->query('
+            SELECT game_type, difficulty, COUNT(*) AS cnt
+            FROM game_questions
+            WHERE is_active = 1
+            GROUP BY game_type, difficulty
+        ');
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
 }

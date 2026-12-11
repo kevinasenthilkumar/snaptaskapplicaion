@@ -8,12 +8,10 @@ use App\Repositories\GameRepository;
 class GameService
 {
     private GameRepository $repo;
-    private AiServiceClient $aiClient;
 
     public function __construct()
     {
         $this->repo = new GameRepository();
-        $this->aiClient = new AiServiceClient();
     }
 
     public function startSession(int $userId, string $gameType, int $totalItems = 5): array
@@ -39,7 +37,7 @@ class GameService
 
         return [
             'decision_id' => $decisionId,
-            'session' => $updatedSession
+            'session' => $updatedSession,
         ];
     }
 
@@ -55,7 +53,7 @@ class GameService
 
         return [
             'session' => $completedSession,
-            'streak' => $streak
+            'streak' => $streak,
         ];
     }
 
@@ -90,7 +88,7 @@ class GameService
 
         return [
             'session' => $result,
-            'streak' => $streak
+            'streak' => $streak,
         ];
     }
 
@@ -103,26 +101,47 @@ class GameService
             'current_streak' => $streak['current_streak'],
             'longest_streak' => $streak['longest_streak'],
             'last_completed_date' => $streak['last_completed_date'],
-            'streak_days' => $days
+            'streak_days' => $days,
         ];
     }
 
-    public function generatePuzzle(int $userId, ?string $difficulty = 'medium', ?int $sessionId = null): array
-    {
-        $excludedIds = $this->repo->getRecentPuzzleHistory($userId, 20);
-        $excludedTypes = $this->repo->getRecentPuzzleTypes($userId, 2);
+    public function generatePuzzle(
+        int $userId,
+        ?string $difficulty = 'medium',
+        ?int $sessionId = null,
+        array $clientExcludedIds = [],
+        array $clientExcludedTypes = [],
+        ?string $preferredType = null
+    ): array {
+        $recentIds = $this->repo->getRecentPuzzleHistory($userId, 40);
+        $recentTypes = $this->repo->getRecentPuzzleTypes($userId, 2);
 
-        // Try Python AI Microservice first
-        $aiRes = $this->aiClient->generatePuzzle($excludedIds, $excludedTypes, $difficulty, $userId);
-        if ($aiRes && !empty($aiRes['puzzle_id'])) {
-            $this->repo->recordPuzzleGenerated($userId, (string)$aiRes['puzzle_id'], (string)($aiRes['type'] ?? 'jigsaw'), $difficulty ?? 'medium', $sessionId);
-            return $aiRes;
+        $excludedIds = array_values(array_unique(array_merge($recentIds, $clientExcludedIds)));
+        $excludedTypes = ($preferredType !== null && $preferredType !== '')
+            ? []
+            : array_values(array_unique(array_merge($recentTypes, $clientExcludedTypes)));
+
+        $normDiff = $this->normalizeDifficulty($difficulty);
+        $normPref = $preferredType ? $this->normalizeGameType($preferredType) : null;
+
+        $row = $this->repo->fetchRandomVisualPuzzle($normPref, $normDiff, $excludedIds, $excludedTypes);
+        if (!$row && $normDiff !== 'all') {
+            $row = $this->repo->fetchRandomVisualPuzzle($normPref, 'all', $excludedIds, $excludedTypes);
+        }
+        if (!$row) {
+            throw new \RuntimeException('No active visual puzzles found in the database for the requested filter.');
         }
 
-        // Fallback local procedural puzzle generator
-        $localPuzzle = $this->generateLocalFallbackPuzzle($excludedIds, $excludedTypes, $difficulty ?? 'medium');
-        $this->repo->recordPuzzleGenerated($userId, (string)$localPuzzle['puzzle_id'], (string)$localPuzzle['type'], $difficulty ?? 'medium', $sessionId);
-        return $localPuzzle;
+        $puzzle = $this->mapDbRowToGeneratedPuzzle($row);
+        $this->repo->recordPuzzleGenerated(
+            $userId,
+            $puzzle['puzzle_id'],
+            $puzzle['type'],
+            $puzzle['difficulty'],
+            $sessionId
+        );
+
+        return $puzzle;
     }
 
     public function completePuzzleStage(int $userId, string $puzzleId, ?int $sessionId = null): bool
@@ -130,241 +149,228 @@ class GameService
         return $this->repo->recordPuzzleCompleted($userId, $puzzleId, $sessionId);
     }
 
-    private function generateLocalFallbackPuzzle(array $excludedIds, array $excludedTypes, string $difficulty): array
-    {
-        $types = ['jigsaw', 'missing_piece', 'odd_one_out', 'guess_object', 'pattern_recognition', 'logical_reasoning', 'image_identification'];
-        $availableTypes = array_values(array_diff($types, $excludedTypes));
-        $chosenType = !empty($availableTypes) ? $availableTypes[array_rand($availableTypes)] : $types[array_rand($types)];
-
-        $uniqueSuffix = substr(bin2hex(random_bytes(4)), 0, 8);
-
-        switch ($chosenType) {
-            case 'jigsaw':
-                $shuffles = [[1, 0, 3, 2], [2, 3, 0, 1], [3, 2, 1, 0], [1, 3, 0, 2], [2, 0, 3, 1]];
-                $initOrder = $shuffles[array_rand($shuffles)];
-                return [
-                    'puzzle_id' => "fb_jig_mascot_{$uniqueSuffix}",
-                    'type' => 'jigsaw',
-                    'title' => 'Mascot Jigsaw Puzzle',
-                    'instructions' => 'Tap tiles to swap adjacent quadrants until the SnapTask Mascot is restored.',
-                    'images' => ['img_pocket_doll_mascot_small', 'ic_sparkles_accent', 'img_emblem_halo', 'ic_images_emblem'],
-                    'options' => [
-                        ['id' => '0', 'label' => 'Mascot Head', 'icon' => 'img_pocket_doll_mascot_small', 'symbol' => '🧸', 'color' => '0xFFFFF0F5'],
-                        ['id' => '1', 'label' => 'Magic Sparkles', 'icon' => 'ic_sparkles_accent', 'symbol' => '✨', 'color' => '0xFFF0F4FF'],
-                        ['id' => '2', 'label' => 'Halo & Shield', 'icon' => 'img_emblem_halo', 'symbol' => '🛡️', 'color' => '0xFFFFFDF0'],
-                        ['id' => '3', 'label' => 'Pocket Vault', 'icon' => 'ic_images_emblem', 'symbol' => '🔐', 'color' => '0xFFF3FFF0'],
-                    ],
-                    'correct_answer' => '0,1,2,3',
-                    'difficulty' => $difficulty,
-                    'explanation' => 'Great job! The SnapTask mascot and vault emblems are perfectly assembled.',
-                    'puzzle_data' => [
-                        'theme_name' => 'SnapTask Mascot',
-                        'initial_order' => $initOrder,
-                        'target_order' => [0, 1, 2, 3],
-                        'pieces' => [
-                            ['id' => 0, 'label' => 'Mascot Head', 'icon' => 'img_pocket_doll_mascot_small', 'symbol' => '🧸', 'color' => '0xFFFFF0F5'],
-                            ['id' => 1, 'label' => 'Magic Sparkles', 'icon' => 'ic_sparkles_accent', 'symbol' => '✨', 'color' => '0xFFF0F4FF'],
-                            ['id' => 2, 'label' => 'Halo & Shield', 'icon' => 'img_emblem_halo', 'symbol' => '🛡️', 'color' => '0xFFFFFDF0'],
-                            ['id' => 3, 'label' => 'Pocket Vault', 'icon' => 'ic_images_emblem', 'symbol' => '🔐', 'color' => '0xFFF3FFF0'],
-                        ]
-                    ]
-                ];
-
-            case 'odd_one_out':
-                $opts = [
-                    ['id' => 'bill', 'label' => 'Utility Bill', 'symbol' => '🧾', 'icon' => 'ic_cat_bills'],
-                    ['id' => 'receipt', 'label' => 'Store Receipt', 'symbol' => '🛒', 'icon' => 'ic_cat_receipts'],
-                    ['id' => 'card', 'label' => 'Payment Card', 'symbol' => '💳', 'icon' => 'ic_cat_shopping'],
-                    ['id' => 'game', 'label' => 'Game Controller', 'symbol' => '🎮', 'icon' => 'ic_game_controller'],
-                ];
-                shuffle($opts);
-                return [
-                    'puzzle_id' => "fb_odd_finance_{$uniqueSuffix}",
-                    'type' => 'odd_one_out',
-                    'title' => 'Spot the Odd Picture Out',
-                    'instructions' => 'Three of these pictures belong to financial documentation. Which one does NOT belong?',
-                    'images' => ['ic_cat_bills', 'ic_cat_receipts', 'ic_cat_shopping', 'ic_game_controller'],
-                    'options' => $opts,
-                    'correct_answer' => 'game',
-                    'difficulty' => $difficulty,
-                    'explanation' => 'The Game Controller is an entertainment device; the other three are financial expense documents.',
-                    'puzzle_data' => ['theme' => 'Expense & Accounting', 'odd_item_id' => 'game']
-                ];
-
-            case 'pattern_recognition':
-                $opts = [
-                    ['id' => 'opt_hexagon', 'label' => 'Hexagon ⬡ (6 sides)', 'symbol' => '⬡', 'icon' => 'ic_images_emblem'],
-                    ['id' => 'opt_circle', 'label' => 'Circle ⭕ (0 sides)', 'symbol' => '⭕', 'icon' => 'img_emblem_halo'],
-                    ['id' => 'opt_star', 'label' => 'Octagram ⭐ (8 points)', 'symbol' => '⭐', 'icon' => 'ic_sparkles_accent'],
-                    ['id' => 'opt_line', 'label' => 'Segment ➖ (1 line)', 'symbol' => '➖', 'icon' => 'ic_scan_line']
-                ];
-                shuffle($opts);
-                return [
-                    'puzzle_id' => "fb_pat_poly_{$uniqueSuffix}",
-                    'type' => 'pattern_recognition',
-                    'title' => 'Visual Pattern Recognition',
-                    'instructions' => 'Inspect the increasing polygon sides: Triangle (3) → Square (4) → Pentagon (5) → ?',
-                    'images' => ['ic_images_emblem'],
-                    'options' => $opts,
-                    'correct_answer' => 'opt_hexagon',
-                    'difficulty' => $difficulty,
-                    'explanation' => 'The sequence increments vertices by 1: 3 sides, 4 sides, 5 sides → 6 sides (Hexagon).',
-                    'puzzle_data' => ['sequence' => ['🔺 Triangle (3)', '🟩 Square (4)', '⬠ Pentagon (5)', '❓ Next Shape']]
-                ];
-
-            case 'missing_piece':
-                $opts = [
-                    ['id' => 'opt_shield', 'label' => 'Shield Core', 'symbol' => '🛡️', 'icon' => 'ic_row_shield_check'],
-                    ['id' => 'opt_coffee', 'label' => 'Coffee Cup', 'symbol' => '☕', 'icon' => 'ic_cat_food'],
-                    ['id' => 'opt_plane', 'label' => 'Airplane', 'symbol' => '✈️', 'icon' => 'ic_cat_travel'],
-                    ['id' => 'opt_music', 'label' => 'Music Note', 'symbol' => '🎵', 'icon' => 'ic_cat_other']
-                ];
-                shuffle($opts);
-                return [
-                    'puzzle_id' => "fb_mp_shield_{$uniqueSuffix}",
-                    'type' => 'missing_piece',
-                    'title' => 'Find the Missing Shield Piece',
-                    'instructions' => 'Inspect the 2x2 security emblem. One quadrant is missing. Pick the correct piece.',
-                    'images' => ['ic_row_shield_check'],
-                    'options' => $opts,
-                    'correct_answer' => 'opt_shield',
-                    'difficulty' => $difficulty,
-                    'explanation' => 'The emblem is a security shield matrix: star, key, lock and shield core complete the vault.',
-                    'puzzle_data' => ['scene_name' => 'Security Vault Crest', 'missing_position' => 'Bottom-Right', 'clue' => 'Top: [Gold Star 🌟, Silver Key 🗝️] | Bottom: [Bronze Lock 🔒, ???]']
-                ];
-
-            case 'guess_object':
-                $opts = [
-                    ['id' => 'opt_camera', 'label' => 'DSLR Camera Lens', 'symbol' => '📷', 'icon' => 'ic_images_emblem'],
-                    ['id' => 'opt_telescope', 'label' => 'Deep Space Telescope', 'symbol' => '🔭', 'icon' => 'ic_cat_study'],
-                    ['id' => 'opt_microscope', 'label' => 'Lab Microscope', 'symbol' => '🔬', 'icon' => 'ic_cat_other'],
-                    ['id' => 'opt_flashlight', 'label' => 'LED Flashlight', 'symbol' => '🔦', 'icon' => 'ic_sparkles_accent']
-                ];
-                shuffle($opts);
-                return [
-                    'puzzle_id' => "fb_go_cam_{$uniqueSuffix}",
-                    'type' => 'guess_object',
-                    'title' => 'Guess the Object',
-                    'instructions' => 'Read the visual clue and identify the optical equipment shown in the silhouette.',
-                    'images' => ['ic_images_emblem'],
-                    'options' => $opts,
-                    'correct_answer' => 'opt_camera',
-                    'difficulty' => $difficulty,
-                    'explanation' => 'The aperture blades and shutter curtain identify a professional photographic camera lens.',
-                    'puzzle_data' => ['clue' => 'Optical diaphragm with aperture blades: Captures light photons and saves memory snapshots.', 'symbol' => '📷', 'icon' => 'ic_images_emblem']
-                ];
-
-            case 'logical_reasoning':
-                $opts = [
-                    ['id' => 'opt_6', 'label' => '6 Pearls ⚪', 'symbol' => '6️⃣', 'icon' => 'ic_sparkles_accent'],
-                    ['id' => 'opt_5', 'label' => '5 Pearls ⚪', 'symbol' => '5️⃣', 'icon' => 'ic_cat_study'],
-                    ['id' => 'opt_8', 'label' => '8 Pearls ⚪', 'symbol' => '8️⃣', 'icon' => 'ic_cat_study'],
-                    ['id' => 'opt_4', 'label' => '4 Pearls ⚪', 'symbol' => '4️⃣', 'icon' => 'ic_cat_study']
-                ];
-                shuffle($opts);
-                return [
-                    'puzzle_id' => "fb_log_balance_{$uniqueSuffix}",
-                    'type' => 'logical_reasoning',
-                    'title' => 'Picture Logic Challenge',
-                    'instructions' => 'Scale 1: 1 Diamond 💎 balances 2 Rubies 🔴. Scale 2: 1 Ruby 🔴 balances 3 Pearls ⚪. How many Pearls ⚪ balance 1 Diamond 💎?',
-                    'images' => [],
-                    'options' => $opts,
-                    'correct_answer' => 'opt_6',
-                    'difficulty' => $difficulty,
-                    'explanation' => 'Substitution logic: 1 💎 = 2 🔴 = 2 × (3 ⚪) = 6 ⚪.',
-                    'puzzle_data' => ['diagram' => '💎 = 🔴 + 🔴  |  🔴 = ⚪ + ⚪ + ⚪  |  💎 = ??? ⚪']
-                ];
-
-            default: // image_identification
-                $opts = [
-                    ['id' => 'opt_boarding_pass', 'label' => 'Airline Boarding Pass', 'symbol' => '🎫', 'icon' => 'ic_cat_tickets'],
-                    ['id' => 'opt_receipt', 'label' => 'Grocery Supermarket Receipt', 'symbol' => '🧾', 'icon' => 'ic_cat_receipts'],
-                    ['id' => 'opt_medical', 'label' => 'Pharmacy Medical Script', 'symbol' => '💊', 'icon' => 'ic_cat_other'],
-                    ['id' => 'opt_license', 'label' => 'State Driver License', 'symbol' => '🪪', 'icon' => 'ic_lock']
-                ];
-                shuffle($opts);
-                return [
-                    'puzzle_id' => "fb_img_id_pass_{$uniqueSuffix}",
-                    'type' => 'image_identification',
-                    'title' => 'Image Identification',
-                    'instructions' => 'Inspect the visual credential icon. Which document category does it identify?',
-                    'images' => ['ic_cat_tickets'],
-                    'options' => $opts,
-                    'correct_answer' => 'opt_boarding_pass',
-                    'difficulty' => $difficulty,
-                    'explanation' => 'Gate codes, seat allocations and airline barcodes signify a flight boarding pass.',
-                    'puzzle_data' => ['featured_icon' => 'ic_cat_tickets', 'featured_symbol' => '🎫', 'clue' => 'Barcode stub, gate number B14, boarding group 2, seat 12A.']
-                ];
-        }
-    }
-
     public function getHistory(int $userId): array
     {
         return $this->repo->getHistory($userId, 30);
     }
 
-    public function getQuestions(string $puzzleType, string $difficulty = 'medium', int $count = 5, array $excludedIds = []): array
-    {
-        // Try Python AI Microservice first
-        $aiRes = $this->aiClient->generateGameQuestions($puzzleType, $difficulty, $count, $excludedIds);
-        if ($aiRes && !empty($aiRes['questions'])) {
-            return $aiRes['questions'];
+    public function getQuestions(
+        string $puzzleType,
+        string $difficulty = 'medium',
+        int $count = 5,
+        array $clientExcludedIds = [],
+        ?int $userId = null
+    ): array {
+        $normType = $this->normalizeGameType($puzzleType);
+        $normDiff = $this->normalizeDifficulty($difficulty);
+        $safeCount = max(1, min(50, $count));
+
+        $recentIds = ($userId && $userId > 0)
+            ? $this->repo->getRecentPuzzleHistory($userId, 60)
+            : [];
+        $excludedKeys = array_values(array_unique(array_merge($recentIds, $clientExcludedIds)));
+
+        $rows = $this->repo->fetchQuestions($normType, $normDiff, $safeCount, $excludedKeys, true);
+        if (empty($rows)) {
+            return [];
         }
 
-        // Fallback question bank if Python microservice is offline
-        return $this->getFallbackQuestions($puzzleType, $difficulty, $count);
+        $questions = [];
+        foreach ($rows as $row) {
+            $mapped = $this->mapDbRowToQuestionDto($row);
+            $questions[] = $mapped;
+
+            if ($userId && $userId > 0) {
+                $this->repo->recordPuzzleGenerated(
+                    $userId,
+                    $mapped['id'],
+                    $mapped['type'],
+                    $mapped['difficulty'],
+                    null
+                );
+            }
+        }
+
+        return $questions;
     }
 
-    private function getFallbackQuestions(string $puzzleType, string $difficulty, int $count): array
+    private function normalizeGameType(string $raw): string
     {
-        $all = [
-            [
-                'id' => 'fb_01',
-                'question' => 'What comes next in this sequence: 2, 4, 8, 16, ?',
-                'options' => ['20', '24', '32', '36'],
-                'correct_answer' => '32',
-                'explanation' => 'Each number is multiplied by 2.',
-                'difficulty' => $difficulty,
-                'type' => $puzzleType
-            ],
-            [
-                'id' => 'fb_02',
-                'question' => 'Which planet is known as the Red Planet?',
-                'options' => ['Venus', 'Mars', 'Jupiter', 'Saturn'],
-                'correct_answer' => 'Mars',
-                'explanation' => 'Mars appears reddish due to iron oxide on its surface.',
-                'difficulty' => $difficulty,
-                'type' => $puzzleType
-            ],
-            [
-                'id' => 'fb_03',
-                'question' => 'What has keys but no locks, and space but no rooms?',
-                'options' => ['A Map', 'A Keyboard', 'A Chest', 'A Door'],
-                'correct_answer' => 'A Keyboard',
-                'explanation' => 'A computer keyboard has keys and a space bar.',
-                'difficulty' => $difficulty,
-                'type' => $puzzleType
-            ],
-            [
-                'id' => 'fb_04',
-                'question' => 'If all roses are flowers and some flowers fade quickly, what is certainly true?',
-                'options' => ['All roses fade quickly', 'Some flowers are roses', 'No roses fade', 'All flowers are roses'],
-                'correct_answer' => 'Some flowers are roses',
-                'explanation' => 'Since all roses are flowers, members of the rose set are flowers.',
-                'difficulty' => $difficulty,
-                'type' => $puzzleType
-            ],
-            [
-                'id' => 'fb_05',
-                'question' => 'What is the next number in Fibonacci series: 1, 1, 2, 3, 5, 8, ?',
-                'options' => ['11', '12', '13', '15'],
-                'correct_answer' => '13',
-                'explanation' => '5 + 8 = 13.',
-                'difficulty' => $difficulty,
-                'type' => $puzzleType
-            ]
-        ];
+        $key = strtolower(trim($raw));
+        return match ($key) {
+            'ai_generated', 'ai', 'ai_questions', 'ai_related' => 'ai_related',
+            'picture', 'picture_puzzle', 'picture_puzzles' => 'picture_puzzles',
+            'gk', 'general', 'general_knowledge' => 'general_knowledge',
+            'logic', 'logical', 'logical_reasoning' => 'logical_reasoning',
+            'riddle', 'riddles' => 'riddles',
+            'pattern', 'patterns', 'pattern_recognition' => 'pattern_recognition',
+            'odd', 'odd_one_out' => 'odd_one_out',
+            'missing', 'missing_piece' => 'missing_piece',
+            'guess', 'guess_object', 'guess_the_object' => 'guess_object',
+            'image_id', 'image_identification' => 'image_identification',
+            'jigsaw' => 'jigsaw',
+            'all', '' => 'all',
+            default => $key,
+        };
+    }
 
-        return array_slice($all, 0, $count);
+    private function normalizeDifficulty(?string $raw): string
+    {
+        $key = strtolower(trim((string)$raw));
+        return match ($key) {
+            'easy', 'medium', 'hard' => $key,
+            'all', 'any', '' => 'all',
+            default => 'medium',
+        };
+    }
+
+    private function resolvePublicImageUrl(?string $imageRef): ?string
+    {
+        if (!$imageRef) {
+            return null;
+        }
+        if (str_starts_with($imageRef, 'http://') || str_starts_with($imageRef, 'https://')) {
+            return $imageRef;
+        }
+        $host = $_SERVER['HTTP_HOST'] ?? '';
+        if ($host !== '') {
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $base = "{$scheme}://{$host}";
+        } else {
+            $base = rtrim((string)(getenv('APP_URL') ?: 'http://localhost:8000'), '/');
+        }
+        return $base . '/' . ltrim($imageRef, '/');
+    }
+
+    private function mapDbRowToQuestionDto(array $row): array
+    {
+        $rawOptions = json_decode((string)$row['options_json'], true);
+        if (!is_array($rawOptions)) {
+            $rawOptions = [];
+        }
+        $visualConfig = !empty($row['visual_config_json'])
+            ? json_decode((string)$row['visual_config_json'], true)
+            : null;
+
+        $optionStrings = [];
+        $correctAnswer = (string)$row['correct_answer'];
+
+        // Convert structured visual options ({id, label, symbol}) cleanly for quiz screen display
+        foreach ($rawOptions as $opt) {
+            if (is_array($opt)) {
+                $label = (string)($opt['label'] ?? $opt['id'] ?? '');
+                $symbol = isset($opt['symbol']) && $opt['symbol'] !== '' ? (string)$opt['symbol'] . ' ' : '';
+                $display = trim($symbol . $label);
+                $optionStrings[] = $display;
+                if (isset($opt['id']) && (string)$opt['id'] === $correctAnswer) {
+                    $correctAnswer = $display;
+                }
+            } else {
+                $optionStrings[] = (string)$opt;
+            }
+        }
+
+        $questionText = (string)$row['description'];
+        $visualHint = null;
+        if (is_array($visualConfig)) {
+            if (!empty($visualConfig['visual_hint'])) {
+                $visualHint = (string)$visualConfig['visual_hint'];
+            } elseif (!empty($visualConfig['clue'])) {
+                $clue = (string)$visualConfig['clue'];
+                $visualHint = $clue;
+                if (str_starts_with($questionText, 'Inspect ') || str_starts_with($questionText, 'Read the visual')) {
+                    $questionText = (string)$row['title'] . ': ' . $questionText;
+                }
+            } elseif (!empty($visualConfig['sequence']) && is_array($visualConfig['sequence'])) {
+                $visualHint = implode(' ', array_map('strval', $visualConfig['sequence']));
+            }
+        }
+
+        $imageRef = !empty($row['image_ref']) ? (string)$row['image_ref'] : null;
+
+        return [
+            'id' => (string)$row['external_key'],
+            'external_key' => (string)$row['external_key'],
+            'title' => (string)$row['title'],
+            'question' => $questionText,
+            'options' => $optionStrings,
+            'correct_answer' => $correctAnswer,
+            'explanation' => (string)$row['explanation'],
+            'difficulty' => (string)$row['difficulty'],
+            'type' => (string)$row['game_type'],
+            'visual_subtype' => $row['visual_subtype'] ? (string)$row['visual_subtype'] : null,
+            'visual_hint' => $visualHint,
+            'image_ref' => $imageRef,
+            'image_url' => $this->resolvePublicImageUrl($imageRef),
+            'visual_config' => $visualConfig,
+        ];
+    }
+
+    private function mapDbRowToGeneratedPuzzle(array $row): array
+    {
+        $rawOptions = json_decode((string)$row['options_json'], true);
+        if (!is_array($rawOptions)) {
+            $rawOptions = [];
+        }
+        $visualConfig = !empty($row['visual_config_json'])
+            ? json_decode((string)$row['visual_config_json'], true)
+            : [];
+        if (!is_array($visualConfig)) {
+            $visualConfig = [];
+        }
+
+        $structuredOptions = [];
+        $images = [];
+        foreach ($rawOptions as $idx => $opt) {
+            if (is_array($opt)) {
+                $icon = $opt['icon'] ?? 'ic_images_emblem';
+                $structuredOptions[] = [
+                    'id' => (string)($opt['id'] ?? $idx),
+                    'label' => (string)($opt['label'] ?? ''),
+                    'icon' => $icon,
+                    'symbol' => $opt['symbol'] ?? null,
+                    'color' => $opt['color'] ?? null,
+                ];
+                if ($icon) {
+                    $images[] = $icon;
+                }
+            } else {
+                $val = (string)$opt;
+                $structuredOptions[] = [
+                    'id' => $val,
+                    'label' => $val,
+                    'icon' => 'ic_sparkles_accent',
+                    'symbol' => null,
+                    'color' => null,
+                ];
+            }
+        }
+
+        $subtype = $row['visual_subtype'] ? (string)$row['visual_subtype'] : (string)$row['game_type'];
+        if ($subtype === 'diagram') {
+            $subtype = 'pattern_recognition';
+            if (empty($visualConfig['sequence']) && !empty($visualConfig['visual_hint'])) {
+                $visualConfig['sequence'] = [(string)$visualConfig['visual_hint']];
+            }
+        }
+
+        $imageRef = !empty($row['image_ref']) ? (string)$row['image_ref'] : null;
+
+        return [
+            'puzzle_id' => (string)$row['external_key'],
+            'type' => $subtype,
+            'game_type' => (string)$row['game_type'],
+            'source' => 'mysql',
+            'title' => (string)$row['title'],
+            'instructions' => (string)$row['description'],
+            'images' => array_values(array_unique($images)),
+            'image_ref' => $imageRef,
+            'image_url' => $this->resolvePublicImageUrl($imageRef),
+            'options' => $structuredOptions,
+            'correct_answer' => (string)$row['correct_answer'],
+            'difficulty' => (string)$row['difficulty'],
+            'explanation' => (string)$row['explanation'],
+            'puzzle_data' => $visualConfig,
+        ];
     }
 }

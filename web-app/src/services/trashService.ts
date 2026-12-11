@@ -1,7 +1,7 @@
 import {
   formatBytes,
   listTrashedRecords,
-  permanentDeleteLocal,
+  permanentDeleteWithOsPermissionLocal,
   restoreFromTrashLocal,
 } from '@/storage/localScreenshotDb'
 import type { TrashItem, TrashListResponse } from '@/types/api'
@@ -59,15 +59,17 @@ export const trashService = {
   },
 
   async permanentDelete(screenshotId: number): Promise<{ success: true }> {
-    await permanentDeleteLocal(screenshotId)
+    await permanentDeleteWithOsPermissionLocal(screenshotId)
     return { success: true }
   },
 
   async emptyTrash(): Promise<{ deleted_count: number }> {
     const trashed = await listTrashedRecords()
+    let deletedCount = 0
     for (const rec of trashed) {
-      await permanentDeleteLocal(rec.id)
+      await permanentDeleteWithOsPermissionLocal(rec.id)
+      deletedCount += 1
     }
-    return { deleted_count: trashed.length }
+    return { deleted_count: deletedCount }
   },
 }

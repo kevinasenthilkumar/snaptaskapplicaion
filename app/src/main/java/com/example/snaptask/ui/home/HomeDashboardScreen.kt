@@ -98,6 +98,7 @@ fun HomeDashboardScreen(
     onDeleteCategory: (String) -> Unit,
     onSelectScreenshot: (Long) -> Unit,
     onStartGame: () -> Unit = {},
+    onOpenAiAssistant: () -> Unit = {},
     onOpenStreakCalendar: () -> Unit = {},
     onTabSelected: (BottomTab) -> Unit,
     modifier: Modifier = Modifier,
@@ -164,6 +165,11 @@ fun HomeDashboardScreen(
                     streakCount = streakCount,
                     onStartGame = onStartGame,
                     onOpenStreak = onOpenStreakCalendar,
+                )
+
+                // ── ON-DEVICE AI PHOTO ASSISTANT ──
+                AiPhotoAssistantCard(
+                    onOpen = onOpenAiAssistant,
                 )
 
                 if (screenshots.isEmpty()) {
@@ -627,6 +633,69 @@ private fun CombinedGameChallengeCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AiPhotoAssistantCard(
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(SnapTaskColors.DarkCard)
+            .border(1.dp, SnapTaskColors.GoldenBorder, shape)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(SnapTaskColors.GoldenSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_sparkles_accent),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(SnapTaskColors.GoldenYellow),
+                modifier = Modifier.size(22.dp),
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = "AI Photo Assistant",
+                style = RecordTitle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                color = SnapTaskColors.GoldenYellowLight,
+            )
+            Text(
+                text = "Find tickets, bills, pets, or group photos using natural language 100% on-device.",
+                style = RecordMeta,
+                color = SnapTaskColors.TextSecondary,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(SnapTaskColors.GoldenGradient)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = "Ask AI",
+                style = inter(12.sp, FontWeight.Bold),
+                color = SnapTaskColors.TextDark,
+            )
         }
     }
 }

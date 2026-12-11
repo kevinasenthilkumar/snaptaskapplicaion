@@ -8,21 +8,12 @@ export const ROUTES = {
 
   // Core Authenticated Workspace
   HOME: '/',
-  AI_HUB: '/ai',
   SCAN: '/scan',
   DATED_LIBRARY: '/library/dated',
-  NON_DATED_LIBRARY: '/library/non-dated',
   SCREENSHOT_DETAIL: '/screenshots/:id',
-  NON_DATED_DETAIL: '/non-dated/:id',
-  DUPLICATES: '/duplicates',
 
-  // Scheduling & Inbox
-  REMINDERS: '/reminders',
-  NOTIFICATIONS: '/notifications',
-
-  // Cleanup & Trash
+  // Cleanup
   CLEANUP_REVIEW: '/cleanup/review',
-  RECENTLY_DELETED: '/trash',
 
   // Gamification
   GAME: '/game',

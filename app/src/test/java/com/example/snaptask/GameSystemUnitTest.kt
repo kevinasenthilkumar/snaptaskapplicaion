@@ -1,7 +1,9 @@
 package com.example.snaptask
 
+import com.example.snaptask.data.game.GameFetchResult
 import com.example.snaptask.data.game.GameStreak
 import com.example.snaptask.data.game.GameType
+import com.example.snaptask.data.game.PuzzleCategory
 import com.example.snaptask.data.game.PuzzleDifficulty
 import org.junit.Assert.*
 import org.junit.Test
@@ -154,7 +156,7 @@ class GameSystemUnitTest {
 
     @Test
     fun testTenConsecutiveGameSessions_VaryTypesAndContent() {
-        // Mock non-repetition generator matching GameRepository & PuzzleGenerationService
+        // Mock non-repetition generator matching GameCommunication & MySQL GameService
         val allTypes = com.example.snaptask.data.game.VisualPuzzleType.values().toList()
         val generatedSessions = mutableListOf<com.example.snaptask.data.game.VisualPuzzleModel>()
         val recentIds = mutableListOf<String>()
@@ -227,7 +229,36 @@ class GameSystemUnitTest {
         assertEquals(10, distinctTitles.size)
     }
 
-    // Mathematical streak simulation mirroring AppDatabase & GameRepository logic
+    @Test
+    fun testAllTenDatabasePuzzleCategoriesSupported() {
+        val expectedIds = setOf(
+            "picture_puzzles",
+            "general_knowledge",
+            "logical_reasoning",
+            "riddles",
+            "pattern_recognition",
+            "ai_related",
+            "odd_one_out",
+            "missing_piece",
+            "guess_object",
+            "image_identification"
+        )
+        assertEquals(10, PuzzleCategory.entries.size)
+        assertEquals(expectedIds, PuzzleCategory.entries.map { it.id }.toSet())
+    }
+
+    @Test
+    fun testGameFetchResultVariantsSurfaceErrorsCleanly() {
+        val empty: GameFetchResult<String> = GameFetchResult.Empty("No records")
+        val error: GameFetchResult<String> = GameFetchResult.Error("Offline", isNetworkError = true)
+        val ok: GameFetchResult<String> = GameFetchResult.Success("ok")
+
+        assertTrue(empty is GameFetchResult.Empty)
+        assertTrue(error is GameFetchResult.Error && error.isNetworkError)
+        assertTrue(ok is GameFetchResult.Success && ok.data == "ok")
+    }
+
+    // Mathematical streak simulation mirroring AppDatabase & GameCommunication logic
     private fun calculateNewStreak(current: GameStreak, today: String): GameStreak {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         var newCurrentStreak = current.currentStreak

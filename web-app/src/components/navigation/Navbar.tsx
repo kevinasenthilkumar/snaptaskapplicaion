@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, FolderOpen, Menu, User } from 'lucide-react'
+import { FolderOpen, Menu, User } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
 import { PocketDollMascot } from '@/components/PocketDollMascot'
 import { Button, SearchInput } from '@/components/ui'
@@ -75,15 +75,6 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
           >
             Select Folder
           </Button>
-
-          <Link
-            to={ROUTES.NOTIFICATIONS}
-            aria-label="Notifications"
-            className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-midnight-border bg-midnight-card text-slate-muted transition-colors hover:border-gold-primary/40 hover:text-white"
-          >
-            <Bell className="h-4.5 w-4.5" />
-            <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-gold-primary" />
-          </Link>
 
           <Link
             to={isAuthenticated ? ROUTES.PROFILE : ROUTES.LOGIN}

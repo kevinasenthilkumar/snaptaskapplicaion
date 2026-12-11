@@ -3,11 +3,8 @@ package com.example.snaptask.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.snaptask.data.game.GameStreak
-import com.example.snaptask.data.game.PuzzleCategory
-import com.example.snaptask.data.game.PuzzleDifficulty
-import com.example.snaptask.data.game.PuzzleQuestion
-import com.example.snaptask.data.repository.GameRepository
+import com.example.snaptask.data.game.*
+import com.example.snaptask.data.repository.GameCommunication
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +29,7 @@ data class PuzzleGameState(
 )
 
 class PuzzleGameViewModel(
-    private val repository: GameRepository,
+    private val gameCommunication: GameCommunication,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PuzzleGameState())
@@ -44,7 +41,7 @@ class PuzzleGameViewModel(
 
     fun loadStreak() {
         viewModelScope.launch {
-            val s = repository.refreshStreak()
+            val s = gameCommunication.refreshStreak()
             _state.value = _state.value.copy(streak = s)
         }
     }
@@ -60,19 +57,29 @@ class PuzzleGameViewModel(
     fun startPuzzleSession(onReady: () -> Unit) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, errorMessage = null)
-            val sessionId = repository.startPuzzleSession()
-            val questions = repository.fetchPuzzleQuestions(
+            val sessionId = gameCommunication.startPuzzleSession()
+            val result = gameCommunication.fetchPuzzleQuestions(
                 category = _state.value.selectedCategory,
                 difficulty = _state.value.selectedDifficulty,
                 count = 5
             )
 
-            if (questions.isEmpty()) {
-                _state.value = _state.value.copy(
-                    isLoading = false,
-                    errorMessage = "Failed to load questions. Please check connection and try again."
-                )
-                return@launch
+            val questions = when (result) {
+                is GameFetchResult.Success -> result.data
+                is GameFetchResult.Empty -> {
+                    _state.value = _state.value.copy(
+                        isLoading = false,
+                        errorMessage = result.message
+                    )
+                    return@launch
+                }
+                is GameFetchResult.Error -> {
+                    _state.value = _state.value.copy(
+                        isLoading = false,
+                        errorMessage = result.message
+                    )
+                    return@launch
+                }
             }
 
             _state.value = _state.value.copy(
@@ -87,7 +94,7 @@ class PuzzleGameViewModel(
                 score = 0,
                 isCompleted = false,
                 isLoading = false,
-                streak = repository.streakState.value
+                streak = gameCommunication.streakState.value
             )
             onReady()
         }
@@ -128,7 +135,7 @@ class PuzzleGameViewModel(
         if (nextIdx >= s.questions.size) {
             // Puzzle finished!
             viewModelScope.launch {
-                val updatedStreak = repository.completePuzzleSession(
+                val updatedStreak = gameCommunication.completePuzzleSession(
                     sessionId = s.sessionId,
                     category = s.selectedCategory,
                     difficulty = s.selectedDifficulty,
@@ -162,14 +169,14 @@ class PuzzleGameViewModel(
         _state.value = PuzzleGameState(
             selectedCategory = _state.value.selectedCategory,
             selectedDifficulty = _state.value.selectedDifficulty,
-            streak = repository.streakState.value
+            streak = gameCommunication.streakState.value
         )
     }
 
-    class Factory(private val repository: GameRepository) : ViewModelProvider.Factory {
+    class Factory(private val gameCommunication: GameCommunication) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return PuzzleGameViewModel(repository) as T
+            return PuzzleGameViewModel(gameCommunication) as T
         }
     }
 }

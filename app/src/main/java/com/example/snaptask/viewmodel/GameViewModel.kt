@@ -5,17 +5,17 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.snaptask.data.game.GameStreak
 import com.example.snaptask.data.game.StreakDay
-import com.example.snaptask.data.repository.GameRepository
+import com.example.snaptask.data.repository.GameCommunication
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class GameViewModel(
-    private val repository: GameRepository,
+    private val gameCommunication: GameCommunication,
 ) : ViewModel() {
 
-    val streak: StateFlow<GameStreak> = repository.streakState
+    val streak: StateFlow<GameStreak> = gameCommunication.streakState
 
     private val _streakDays = MutableStateFlow<List<StreakDay>>(emptyList())
     val streakDays: StateFlow<List<StreakDay>> = _streakDays.asStateFlow()
@@ -26,15 +26,15 @@ class GameViewModel(
 
     fun refreshStreak() {
         viewModelScope.launch {
-            repository.refreshStreak()
-            _streakDays.value = repository.getStreakDays()
+            gameCommunication.refreshStreak()
+            _streakDays.value = gameCommunication.getStreakDays()
         }
     }
 
-    class Factory(private val repository: GameRepository) : ViewModelProvider.Factory {
+    class Factory(private val gameCommunication: GameCommunication) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return GameViewModel(repository) as T
+            return GameViewModel(gameCommunication) as T
         }
     }
 }

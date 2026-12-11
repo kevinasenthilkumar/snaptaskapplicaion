@@ -68,18 +68,23 @@ data class QuestionsResponseDto(
     @SerializedName("puzzle_type") val puzzleType: String,
     @SerializedName("difficulty") val difficulty: String,
     @SerializedName("count") val count: Int,
+    @SerializedName("source") val source: String? = null,
     @SerializedName("questions") val questions: List<PuzzleQuestionNetworkDto> = emptyList(),
 )
 
 data class PuzzleQuestionNetworkDto(
     @SerializedName("id") val id: String,
+    @SerializedName("title") val title: String? = null,
     @SerializedName("question") val question: String,
     @SerializedName("options") val options: List<String>,
     @SerializedName("correct_answer") val correctAnswer: String,
     @SerializedName("explanation") val explanation: String,
     @SerializedName("difficulty") val difficulty: String,
     @SerializedName("type") val type: String,
+    @SerializedName("visual_subtype") val visualSubtype: String? = null,
     @SerializedName("visual_hint") val visualHint: String? = null,
+    @SerializedName("image_ref") val imageRef: String? = null,
+    @SerializedName("image_url") val imageUrl: String? = null,
 )
 
 data class GeneratePuzzleRequest(
@@ -101,9 +106,12 @@ data class PuzzleOptionDto(
 data class GeneratedPuzzleDto(
     @SerializedName("puzzle_id") val puzzleId: String,
     @SerializedName("type") val type: String,
+    @SerializedName("game_type") val gameType: String? = null,
     @SerializedName("title") val title: String,
     @SerializedName("instructions") val instructions: String,
     @SerializedName("images") val images: List<String> = emptyList(),
+    @SerializedName("image_ref") val imageRef: String? = null,
+    @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("options") val options: List<PuzzleOptionDto> = emptyList(),
     @SerializedName("correct_answer") val correctAnswer: String,
     @SerializedName("difficulty") val difficulty: String = "medium",

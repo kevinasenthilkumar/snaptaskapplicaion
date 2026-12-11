@@ -231,14 +231,15 @@ interface ApiService {
         @Query("puzzle_type") puzzleType: String,
         @Query("difficulty") difficulty: String = "medium",
         @Query("count") count: Int = 5,
+        @Query("excluded_ids") excludedIds: String? = null,
     ): Response<ApiResponse<QuestionsResponseDto>>
 
-    @POST("api/v1/game/puzzle/generate")
+    @POST("game/puzzle/generate")
     suspend fun generatePuzzle(
         @Body request: GeneratePuzzleRequest
     ): Response<ApiResponse<GeneratedPuzzleDto>>
 
-    @POST("api/v1/game/puzzle/complete-stage")
+    @POST("game/puzzle/complete-stage")
     suspend fun completePuzzleStage(
         @Body request: CompletePuzzleStageRequest
     ): Response<ApiResponse<Map<String, Any>>>

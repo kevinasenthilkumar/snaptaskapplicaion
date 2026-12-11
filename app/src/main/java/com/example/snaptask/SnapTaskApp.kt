@@ -24,6 +24,7 @@ import com.example.snaptask.ui.theme.SnaptaskTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import com.example.snaptask.ui.auth.CreateAccountScreen
+import com.example.snaptask.ui.assistant.AiAssistantScreen
 import com.example.snaptask.ui.auth.LoginScreen
 import com.example.snaptask.ui.auth.MyProfileScreen
 import com.example.snaptask.ui.auth.ProfileSetupScreen
@@ -53,6 +54,7 @@ import com.example.snaptask.ui.settings.PermissionsPrivacyScreen
 import com.example.snaptask.ui.settings.SettingsScreen
 import com.example.snaptask.ui.welcome.WelcomeScreen
 import com.example.snaptask.ui.game.*
+import com.example.snaptask.viewmodel.AiAssistantViewModel
 import com.example.snaptask.viewmodel.AuthViewModel
 import com.example.snaptask.viewmodel.DatedItemsViewModel
 import com.example.snaptask.viewmodel.HomeViewModel
@@ -99,6 +101,8 @@ private enum class Screen {
     // ── Gamification / Game Zone ────────────────────────────────────────────
     CombinedGame,
     GameStreakHistory,
+    // ── On-Device AI Photo Assistant ────────────────────────────────────────
+    AiAssistant,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -150,18 +154,29 @@ fun SnapTaskApp() {
     val totalCount by screenshotViewModel.totalCount.collectAsState()
 
     val gameViewModel: GameViewModel = viewModel(
-        factory = GameViewModel.Factory(app.container.gameRepository)
+        factory = GameViewModel.Factory(app.container.gameCommunication)
     )
     val gameStreak by gameViewModel.streak.collectAsState()
     val streakDays by gameViewModel.streakDays.collectAsState()
 
     val combinedGameViewModel: CombinedGameViewModel = viewModel(
         factory = CombinedGameViewModel.Factory(
-            app.container.gameRepository,
+            app.container.gameCommunication,
             app.container.mediaCleaner
         )
     )
     val combinedGameState by combinedGameViewModel.state.collectAsState()
+
+    val aiAssistantViewModel: AiAssistantViewModel = viewModel(
+        factory = AiAssistantViewModel.Factory(
+            context = context,
+            safFolderManager = app.container.safFolderManager,
+            modelDownloadManager = app.container.modelDownloadManager,
+            multimodalEmbedder = app.container.multimodalEmbedder,
+            photoIndexManager = app.container.photoIndexManager,
+        )
+    )
+    val aiAssistantState by aiAssistantViewModel.uiState.collectAsState()
 
     val combinedGameDeleteLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -273,6 +288,7 @@ fun SnapTaskApp() {
     }
 
     fun dismissScannedScreenshots() {
+        aiAssistantViewModel.clearIndex()
         screenshotViewModel.dismissScannedLibrary {
             homeViewModel.loadDashboard()
             datedViewModel.loadItems()
@@ -300,7 +316,7 @@ fun SnapTaskApp() {
 
     fun logout() {
         isPostSignupOnboarding = false
-        app.container.gameRepository.resetStreakState()
+        app.container.gameCommunication.resetStreakState()
         authViewModel.logout()
         screenshotViewModel.refresh()
         screen = Screen.Welcome
@@ -385,7 +401,7 @@ fun SnapTaskApp() {
                 if (authState.isLoggedIn) {
                     isPostSignupOnboarding = true
                     isIntroFromSettings = false
-                    app.container.gameRepository.resetStreakState()
+                    app.container.gameCommunication.resetStreakState()
                     screenshotViewModel.refresh()
                     gameViewModel.refreshStreak()
                     combinedGameViewModel.loadStreak()
@@ -475,6 +491,7 @@ fun SnapTaskApp() {
                 onFolderPicked = { uri -> screenshotViewModel.onFolderPicked(uri) },
                 onStartClassification = { screen = Screen.ScreenshotScanning },
                 onDisconnectFolder = {
+                    aiAssistantViewModel.clearIndex()
                     screenshotViewModel.disconnectFolder {
                         homeViewModel.loadDashboard()
                     }
@@ -504,6 +521,7 @@ fun SnapTaskApp() {
                 scanUiState = scanState,
                 onStartScan = { screenshotViewModel.startScanning() },
                 onScanComplete = {
+                    aiAssistantViewModel.startIndexing(forceReindex = false)
                     datedViewModel.loadItems()
                     nonDatedViewModel.loadItems()
                     homeViewModel.loadDashboard()
@@ -534,6 +552,10 @@ fun SnapTaskApp() {
                     combinedGameViewModel.startCombinedSession {
                         screen = Screen.CombinedGame
                     }
+                },
+                onOpenAiAssistant = {
+                    aiAssistantViewModel.refresh()
+                    screen = Screen.AiAssistant
                 },
                 onOpenStreakCalendar = {
                     gameViewModel.refreshStreak()
@@ -661,10 +683,10 @@ fun SnapTaskApp() {
                     }
                     pendingDeleteUris = uris
 
-                    val launched = app.container.mediaCleaner.requestTrash(uris, trashLauncher)
+                    val launched = app.container.mediaCleaner.requestOsPermanentDelete(uris, permanentDeleteLauncher)
                     if (!launched) {
                         coroutineScope.launch {
-                            app.container.mediaCleaner.onTrashConfirmed(ids)
+                            app.container.mediaCleaner.onPermanentDeleteConfirmed(uris, ids)
                             pendingDeleteIds = emptyList()
                             pendingDeleteUris = emptyList()
                             pendingDeleteCategoryName = null
@@ -792,6 +814,7 @@ fun SnapTaskApp() {
                 selectedFolderName = selectedFolderName,
                 onSelectFolder = ::onStartScanFlow,
                 onDisconnectFolder = {
+                    aiAssistantViewModel.clearIndex()
                     screenshotViewModel.disconnectFolder {
                         homeViewModel.loadDashboard()
                     }
@@ -823,6 +846,7 @@ fun SnapTaskApp() {
                 state = combinedGameState,
                 deleteLauncher = combinedGameDeleteLauncher,
                 onPuzzleCompleted = { combinedGameViewModel.onPuzzleCompleted() },
+                onRetryPuzzle = { combinedGameViewModel.retryPuzzle() },
                 onKeep = { combinedGameViewModel.onKeep() },
                 onDelete = { combinedGameViewModel.onDeleteRequested(combinedGameDeleteLauncher) },
                 onBackToHome = {
@@ -840,6 +864,31 @@ fun SnapTaskApp() {
                 streak = gameStreak,
                 streakDays = streakDays,
                 onBack = { screen = Screen.HomeDashboard },
+            )
+        }
+
+        Screen.AiAssistant -> {
+            BackHandler { screen = Screen.HomeDashboard }
+            AiAssistantScreen(
+                state = aiAssistantState,
+                onBack = { screen = Screen.HomeDashboard },
+                onQueryChange = { aiAssistantViewModel.onQueryChanged(it) },
+                onSearch = { aiAssistantViewModel.search() },
+                onQuickPrompt = { aiAssistantViewModel.selectQuickPrompt(it) },
+                onClearSearch = { aiAssistantViewModel.clearSearch() },
+                onDownloadModel = { aiAssistantViewModel.downloadModel() },
+                onCancelDownload = { aiAssistantViewModel.cancelModelDownload() },
+                onDeleteModel = { aiAssistantViewModel.deleteInstalledModel() },
+                onSelectFolder = ::onStartScanFlow,
+                onStartIndexing = { aiAssistantViewModel.startIndexing(forceReindex = false) },
+                onCancelIndexing = { aiAssistantViewModel.cancelIndexing() },
+                onOpenInAppDetail = { indexedEntity ->
+                    val existing = allScreenshots.find { it.id == indexedEntity.imageId }
+                    if (existing != null) {
+                        selectedScreenshotId = existing.id
+                        screen = if (existing.eventDate != null) Screen.DatedDetail else Screen.NonDatedDetail
+                    }
+                },
             )
         }
     }

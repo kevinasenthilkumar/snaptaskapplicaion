@@ -2,6 +2,8 @@ package com.example.snaptask.data.cleaner
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.documentfile.provider.DocumentFile
@@ -22,6 +24,45 @@ class MediaCleaner(
      * SAF documents live inside the user-selected folder and are trashed in SnapTask's
      * local database first (recoverable inside Recently Deleted before permanent deletion).
      */
+    /**
+     * Resolves SAF document URIs to system MediaStore URIs (Android 10+) so Android's
+     * native OS delete permission dialog (MediaStore.createDeleteRequest) can be shown.
+     */
+    private fun resolveMediaStoreUris(uris: List<Uri>): List<Uri> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyList()
+        return uris.mapNotNull { uri ->
+            if (uri.authority == "media") {
+                uri
+            } else {
+                try {
+                    MediaStore.getMediaUri(context, uri)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }
+    }
+
+    /**
+     * Launches Android's native OS confirmation dialog (MediaStore.createDeleteRequest)
+     * so once the user taps Allow, the photo is permanently deleted from the device.
+     */
+    fun requestOsPermanentDelete(
+        uris: List<Uri>,
+        launcher: ActivityResultLauncher<IntentSenderRequest>,
+    ): Boolean {
+        if (uris.isEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val mediaUris = resolveMediaStoreUris(uris)
+        if (mediaUris.size != uris.size || mediaUris.isEmpty()) return false
+        return try {
+            val pendingIntent = MediaStore.createDeleteRequest(context.contentResolver, mediaUris)
+            launcher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun requestTrash(
         uris: List<Uri>,
         launcher: ActivityResultLauncher<IntentSenderRequest>,
@@ -35,7 +76,7 @@ class MediaCleaner(
     fun requestPermanentDelete(
         uris: List<Uri>,
         launcher: ActivityResultLauncher<IntentSenderRequest>,
-    ): Boolean = false
+    ): Boolean = requestOsPermanentDelete(uris, launcher)
 
     suspend fun onTrashConfirmed(ids: List<Long>) = withContext(Dispatchers.IO) {
         repository.database.markAsTrashed(ids)

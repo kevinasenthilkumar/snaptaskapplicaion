@@ -60,6 +60,20 @@ if (file_exists($envFile)) {
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 $requestPath = parse_url($requestUri, PHP_URL_PATH) ?? '/';
 
+if (str_starts_with($requestPath, '/assets/') && is_file(__DIR__ . $requestPath)) {
+    $ext = strtolower(pathinfo(__DIR__ . $requestPath, PATHINFO_EXTENSION));
+    $mime = match ($ext) {
+        'png' => 'image/png',
+        'jpg', 'jpeg' => 'image/jpeg',
+        'webp' => 'image/webp',
+        'svg' => 'image/svg+xml',
+        default => 'application/octet-stream',
+    };
+    header('Content-Type: ' . $mime);
+    readfile(__DIR__ . $requestPath);
+    exit;
+}
+
 if ($requestPath === '/storage' || str_starts_with($requestPath, '/storage/')) {
     \App\Core\Response::forbidden('Direct access to storage is disabled. Use authenticated API endpoints.');
 }

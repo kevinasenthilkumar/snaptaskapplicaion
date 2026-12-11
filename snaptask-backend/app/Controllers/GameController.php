@@ -104,27 +104,64 @@ class GameController
 
     public function getQuestions(Request $request): void
     {
-        $puzzleType = (string)($request->query('puzzle_type') ?? $request->body('puzzle_type', 'general_knowledge'));
+        $puzzleType = (string)(
+            $request->query('puzzle_type')
+            ?? $request->query('type')
+            ?? $request->query('game_type')
+            ?? $request->body('puzzle_type')
+            ?? $request->body('type')
+            ?? $request->body('game_type', 'general_knowledge')
+        );
         $difficulty = (string)($request->query('difficulty') ?? $request->body('difficulty', 'medium'));
         $count = (int)($request->query('count') ?? $request->body('count', 5));
-        $excluded = $request->body('excluded_ids', []);
 
-        $questions = $this->service->getQuestions($puzzleType, $difficulty, $count, $excluded);
+        $rawExcluded = $request->body('excluded_ids') ?? $request->query('excluded_ids', []);
+        if (is_string($rawExcluded)) {
+            $excluded = array_values(array_filter(array_map('trim', explode(',', $rawExcluded))));
+        } elseif (is_array($rawExcluded)) {
+            $excluded = array_values(array_filter(array_map('strval', $rawExcluded)));
+        } else {
+            $excluded = [];
+        }
+
+        $questions = $this->service->getQuestions(
+            $puzzleType,
+            $difficulty,
+            $count,
+            $excluded,
+            $request->getUserId()
+        );
         Response::json([
             'puzzle_type' => $puzzleType,
             'difficulty' => $difficulty,
             'count' => count($questions),
+            'source' => 'mysql',
             'questions' => $questions
-        ], 'Puzzle questions retrieved');
+        ], 'Puzzle questions retrieved from database');
     }
 
     public function generatePuzzle(Request $request): void
     {
         $difficulty = (string)($request->query('difficulty') ?? $request->body('difficulty', 'medium'));
         $sessionId = $request->body('session_id') ? (int)$request->body('session_id') : null;
+        $preferredType = $request->query('preferred_type') ?? $request->body('preferred_type');
 
-        $puzzle = $this->service->generatePuzzle($request->getUserId(), $difficulty, $sessionId);
-        Response::json($puzzle, 'New random picture puzzle generated');
+        $excludedIds = $request->body('excluded_puzzle_ids', []);
+        $excludedTypes = $request->body('excluded_types', []);
+
+        try {
+            $puzzle = $this->service->generatePuzzle(
+                $request->getUserId(),
+                $difficulty,
+                $sessionId,
+                is_array($excludedIds) ? $excludedIds : [],
+                is_array($excludedTypes) ? $excludedTypes : [],
+                is_string($preferredType) ? $preferredType : null
+            );
+            Response::json($puzzle, 'Visual puzzle retrieved from database');
+        } catch (\RuntimeException $e) {
+            Response::error($e->getMessage(), 404);
+        }
     }
 
     public function completePuzzleStage(Request $request): void

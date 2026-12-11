@@ -157,11 +157,6 @@ export function CleanupReviewPage() {
         action={
           <div className="flex flex-wrap items-center gap-3">
             <PocketDollMascot size="md" mood={items.length > 0 ? 'curious' : 'happy'} />
-            <Link to={ROUTES.RECENTLY_DELETED}>
-              <Button variant="secondary" size="sm">
-                Recently Deleted
-              </Button>
-            </Link>
             <Button
               variant="secondary"
               size="sm"
@@ -188,9 +183,9 @@ export function CleanupReviewPage() {
                 </p>
               </div>
             </div>
-            <Link to={ROUTES.RECENTLY_DELETED}>
+            <Link to={ROUTES.DATED_LIBRARY}>
               <Button variant="secondary" size="sm">
-                Open Trash
+                Open Photo Library
               </Button>
             </Link>
           </div>

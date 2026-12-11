@@ -13,12 +13,16 @@ export interface BrowserFileHandle {
   kind: 'file'
   name: string
   getFile(): Promise<File>
+  queryPermission?(desc?: { mode?: 'read' | 'readwrite' }): Promise<'granted' | 'denied' | 'prompt'>
+  requestPermission?(desc?: { mode?: 'read' | 'readwrite' }): Promise<'granted' | 'denied' | 'prompt'>
+  remove?(): Promise<void>
 }
 
 export interface BrowserDirectoryHandle {
   kind: 'directory'
   name: string
   values(): AsyncIterable<BrowserFileHandle | BrowserDirectoryHandle>
+  getDirectoryHandle?(name: string): Promise<BrowserDirectoryHandle>
   queryPermission?(desc?: { mode?: 'read' | 'readwrite' }): Promise<'granted' | 'denied' | 'prompt'>
   requestPermission?(desc?: { mode?: 'read' | 'readwrite' }): Promise<'granted' | 'denied' | 'prompt'>
   removeEntry?(name: string): Promise<void>
@@ -33,6 +37,7 @@ export interface WebLocalImageCandidate {
   relativeFolder: string
   file?: File
   fileHandle?: BrowserFileHandle
+  parentDirHandle?: BrowserDirectoryHandle
 }
 
 export interface WebFolderPreview {
@@ -69,6 +74,7 @@ interface StoredScreenshotRecord {
   updatedAt: string
   deletedAt: string | null
   fileHandle?: BrowserFileHandle
+  parentDirHandle?: BrowserDirectoryHandle
   localBlob?: Blob
 }
 
@@ -82,6 +88,8 @@ interface StoredFolderRecord {
 const SUPPORTED_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp'])
 const SUPPORTED_MIME = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp'])
 const MAX_FOLDER_DEPTH = 10
+
+let cachedTreeHandle: BrowserDirectoryHandle | null = null
 
 let inMemoryUserId: number | null = (() => {
   try {
@@ -215,6 +223,7 @@ async function deleteRecordById(id: number): Promise<void> {
 }
 
 export async function clearUserLocalData(userId = getCurrentLocalUserId()): Promise<void> {
+  cachedTreeHandle = null
   const db = await openDb()
   const records = await getAllRecordsForUser(userId)
   await new Promise<void>((resolve, reject) => {
@@ -236,10 +245,34 @@ export async function clearUserLocalData(userId = getCurrentLocalUserId()): Prom
   })
 }
 
+/**
+ * Completely clears all locally cached photos, trashed records, folder grants,
+ * and cleanup job logs in this browser (used by Dismiss without touching disk files).
+ */
+export async function clearAllSnapTaskLocalData(): Promise<number> {
+  cachedTreeHandle = null
+  const db = await openDb()
+  return new Promise<number>((resolve, reject) => {
+    const tx = db.transaction([STORE_SCREENSHOTS, STORE_FOLDERS, STORE_CLEANUP_JOBS], 'readwrite')
+    const sStore = tx.objectStore(STORE_SCREENSHOTS)
+    const countReq = sStore.count()
+    let total = 0
+    countReq.onsuccess = () => {
+      total = countReq.result ?? 0
+    }
+    sStore.clear()
+    tx.objectStore(STORE_FOLDERS).clear()
+    tx.objectStore(STORE_CLEANUP_JOBS).clear()
+    tx.oncomplete = () => resolve(total)
+    tx.onerror = () => reject(tx.error ?? new Error('Failed clearing SnapTask IndexedDB'))
+  })
+}
+
 export async function saveSelectedFolder(
   folderName: string,
   treeHandle?: BrowserDirectoryHandle
 ): Promise<void> {
+  cachedTreeHandle = treeHandle ?? null
   const db = await openDb()
   const userId = getCurrentLocalUserId()
   const rec: StoredFolderRecord = {
@@ -262,7 +295,13 @@ export async function getSelectedFolderInfo(): Promise<StoredFolderRecord | null
   return new Promise((resolve) => {
     const tx = db.transaction(STORE_FOLDERS, 'readonly')
     const req = tx.objectStore(STORE_FOLDERS).get(userId)
-    req.onsuccess = () => resolve((req.result as StoredFolderRecord | undefined) ?? null)
+    req.onsuccess = () => {
+      const rec = (req.result as StoredFolderRecord | undefined) ?? null
+      if (rec?.treeHandle) {
+        cachedTreeHandle = rec.treeHandle
+      }
+      resolve(rec)
+    }
     req.onerror = () => resolve(null)
   })
 }
@@ -301,6 +340,7 @@ async function traverseDirectoryHandle(
               relativeFolder: folderLabel,
               file,
               fileHandle: entry,
+              parentDirHandle: dir,
             })
           } else {
             skippedUnsupportedCount += 1
@@ -508,6 +548,7 @@ export async function processAndStoreCandidate(
     updatedAt: nowIso,
     deletedAt: null,
     fileHandle: candidate.fileHandle,
+    parentDirHandle: candidate.parentDirHandle,
     // Keep local Blob only in browser IndexedDB when fileHandle isn't present (or as offline thumb fallback)
     localBlob: file,
   }
@@ -665,6 +706,213 @@ export async function restoreFromTrashLocal(id: number): Promise<void> {
 
 export async function permanentDeleteLocal(id: number): Promise<void> {
   await deleteRecordById(id)
+}
+
+export async function checkPermanentDeletePermissionLocal(
+  id: number
+): Promise<{ hasFsAccess: boolean; priorGranted: boolean }> {
+  const [rec, folder] = await Promise.all([getRecordById(id), getSelectedFolderInfo()])
+  const permHandle = folder?.treeHandle ?? rec?.parentDirHandle ?? rec?.fileHandle
+  if (!permHandle?.requestPermission) {
+    return { hasFsAccess: false, priorGranted: false }
+  }
+  const prior = permHandle.queryPermission
+    ? await permHandle.queryPermission({ mode: 'readwrite' }).catch(() => 'prompt')
+    : 'prompt'
+  return {
+    hasFsAccess: true,
+    priorGranted: prior === 'granted',
+  }
+}
+
+async function resolveSubdirHandle(
+  root: BrowserDirectoryHandle,
+  folderName: string
+): Promise<BrowserDirectoryHandle | null> {
+  if (folderName === root.name) return root
+  if (!folderName.startsWith(`${root.name}/`) || !root.getDirectoryHandle) {
+    return null
+  }
+  const parts = folderName.slice(root.name.length + 1).split('/').filter(Boolean)
+  let current: BrowserDirectoryHandle = root
+  for (const part of parts) {
+    if (!current.getDirectoryHandle) return null
+    current = await current.getDirectoryHandle(part)
+  }
+  return current
+}
+
+export async function permanentDeleteWithOsPermissionLocal(
+  id: number
+): Promise<{ usedOsPermission: boolean; deletedFromDisk: boolean }> {
+  // Ask OS/browser write permission synchronously before any IndexedDB await
+  // so Chromium keeps the button click's transient user activation intact.
+  let usedOsPermission = false
+  let writeGranted = false
+  if (cachedTreeHandle?.requestPermission) {
+    usedOsPermission = true
+    let perm: 'granted' | 'denied' | 'prompt' = 'denied'
+    try {
+      perm = await cachedTreeHandle.requestPermission({ mode: 'readwrite' })
+    } catch {
+      perm = 'denied'
+    }
+    if (perm !== 'granted') {
+      throw new Error('OS_PERMISSION_DENIED')
+    }
+    writeGranted = true
+  }
+
+  const [rec, folder] = await Promise.all([getRecordById(id), getSelectedFolderInfo()])
+  if (!rec) {
+    return { usedOsPermission, deletedFromDisk: false }
+  }
+
+  const permHandle = folder?.treeHandle ?? rec.parentDirHandle ?? rec.fileHandle
+  if (!writeGranted && permHandle?.requestPermission) {
+    usedOsPermission = true
+    let perm: 'granted' | 'denied' | 'prompt' = 'denied'
+    try {
+      perm = await permHandle.requestPermission({ mode: 'readwrite' })
+    } catch {
+      perm = 'denied'
+    }
+    if (perm !== 'granted') {
+      throw new Error('OS_PERMISSION_DENIED')
+    }
+    writeGranted = true
+  }
+
+  let deletedFromDisk = false
+  if (writeGranted) {
+    if (rec.parentDirHandle?.removeEntry) {
+      await rec.parentDirHandle.removeEntry(rec.fileName)
+      deletedFromDisk = true
+    } else if (folder?.treeHandle) {
+      const targetDir = await resolveSubdirHandle(folder.treeHandle, rec.folderName).catch(() => null)
+      if (targetDir?.removeEntry) {
+        await targetDir.removeEntry(rec.fileName)
+        deletedFromDisk = true
+      } else if (rec.fileHandle?.remove) {
+        await rec.fileHandle.remove()
+        deletedFromDisk = true
+      }
+    } else if (rec.fileHandle?.remove) {
+      await rec.fileHandle.remove()
+      deletedFromDisk = true
+    }
+  }
+
+  await deleteRecordById(id)
+  return { usedOsPermission, deletedFromDisk }
+}
+
+export async function checkCategoryDeletePermissionLocal(
+  category: string
+): Promise<{ count: number; hasFsAccess: boolean; priorGranted: boolean }> {
+  const [all, folder] = await Promise.all([getAllRecordsForUser(), getSelectedFolderInfo()])
+  const normalized = category.trim().toLowerCase()
+  const targets = all.filter(
+    (r) => r.status === 'active' && (r.category || 'Other').trim().toLowerCase() === normalized
+  )
+  const permHandle =
+    folder?.treeHandle ??
+    targets.find((t) => t.parentDirHandle)?.parentDirHandle ??
+    targets.find((t) => t.fileHandle)?.fileHandle
+  if (!permHandle?.requestPermission) {
+    return { count: targets.length, hasFsAccess: false, priorGranted: false }
+  }
+  const prior = permHandle.queryPermission
+    ? await permHandle.queryPermission({ mode: 'readwrite' }).catch(() => 'prompt')
+    : 'prompt'
+  return {
+    count: targets.length,
+    hasFsAccess: true,
+    priorGranted: prior === 'granted',
+  }
+}
+
+export async function permanentDeleteCategoryWithOsPermissionLocal(
+  category: string
+): Promise<{ deletedCount: number; deletedFromDiskCount: number; usedOsPermission: boolean }> {
+  // Ask OS/browser write permission synchronously before any IndexedDB await
+  // so Chromium keeps the button click's transient user activation intact.
+  let usedOsPermission = false
+  let writeGranted = false
+  if (cachedTreeHandle?.requestPermission) {
+    usedOsPermission = true
+    let perm: 'granted' | 'denied' | 'prompt' = 'denied'
+    try {
+      perm = await cachedTreeHandle.requestPermission({ mode: 'readwrite' })
+    } catch {
+      perm = 'denied'
+    }
+    if (perm !== 'granted') {
+      throw new Error('OS_PERMISSION_DENIED')
+    }
+    writeGranted = true
+  }
+
+  const [all, folder] = await Promise.all([getAllRecordsForUser(), getSelectedFolderInfo()])
+  const normalized = category.trim().toLowerCase()
+  const targets = all.filter(
+    (r) => r.status === 'active' && (r.category || 'Other').trim().toLowerCase() === normalized
+  )
+  if (targets.length === 0) {
+    return { deletedCount: 0, deletedFromDiskCount: 0, usedOsPermission }
+  }
+
+  const permHandle =
+    folder?.treeHandle ??
+    targets.find((t) => t.parentDirHandle)?.parentDirHandle ??
+    targets.find((t) => t.fileHandle)?.fileHandle
+
+  if (!writeGranted && permHandle?.requestPermission) {
+    usedOsPermission = true
+    let perm: 'granted' | 'denied' | 'prompt' = 'denied'
+    try {
+      perm = await permHandle.requestPermission({ mode: 'readwrite' })
+    } catch {
+      perm = 'denied'
+    }
+    if (perm !== 'granted') {
+      throw new Error('OS_PERMISSION_DENIED')
+    }
+    writeGranted = true
+  }
+
+  let deletedFromDiskCount = 0
+  for (const rec of targets) {
+    let removedFromDisk = false
+    if (writeGranted) {
+      if (rec.parentDirHandle?.removeEntry) {
+        await rec.parentDirHandle.removeEntry(rec.fileName)
+        removedFromDisk = true
+      } else if (folder?.treeHandle) {
+        const targetDir = await resolveSubdirHandle(folder.treeHandle, rec.folderName).catch(
+          () => null
+        )
+        if (targetDir?.removeEntry) {
+          await targetDir.removeEntry(rec.fileName)
+          removedFromDisk = true
+        } else if (rec.fileHandle?.remove) {
+          await rec.fileHandle.remove()
+          removedFromDisk = true
+        }
+      } else if (rec.fileHandle?.remove) {
+        await rec.fileHandle.remove()
+        removedFromDisk = true
+      }
+    }
+    if (removedFromDisk) deletedFromDiskCount += 1
+    await deleteRecordById(rec.id)
+  }
+
+  return {
+    deletedCount: targets.length,
+    deletedFromDiskCount,
+    usedOsPermission,
+  }
 }
 
 export async function getAllRecordsForUserExport() {

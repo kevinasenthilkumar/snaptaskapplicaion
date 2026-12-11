@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/utilities/cn'
@@ -41,18 +42,18 @@ export function Modal({
     }
   }, [open, onClose])
 
-  if (!open) return null
+  if (!open || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
         className={cn(
-          'animate-snap-modal-in w-full rounded-[24px] border border-midnight-border bg-midnight-card shadow-2xl',
+          'animate-snap-modal-in my-auto max-h-[90vh] w-full overflow-y-auto rounded-[24px] border border-midnight-border bg-midnight-card shadow-2xl',
           maxWidthClass
         )}
         onClick={(event) => event.stopPropagation()}
@@ -82,7 +83,8 @@ export function Modal({
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

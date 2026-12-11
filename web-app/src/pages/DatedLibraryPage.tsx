@@ -33,6 +33,15 @@ export function DatedLibraryPage() {
   const [confirmDismissOpen, setConfirmDismissOpen] = useState(false)
   const [isDismissing, setIsDismissing] = useState(false)
   const [reclassifyingId, setReclassifyingId] = useState<number | null>(null)
+  const [categoryDeleteTarget, setCategoryDeleteTarget] = useState<{
+    name: string
+    count: number
+  } | null>(null)
+  const [isDeletingCategory, setIsDeletingCategory] = useState(false)
+  const [folderPermStatus, setFolderPermStatus] = useState<{
+    hasFsAccess: boolean
+    priorGranted: boolean
+  }>({ hasFsAccess: false, priorGranted: false })
 
   useEffect(() => {
     let active = true
@@ -56,6 +65,22 @@ export function DatedLibraryPage() {
       active = false
     }
   }, [showToast])
+
+  useEffect(() => {
+    if (screenshots.length === 0) return
+    let active = true
+    screenshotService
+      .checkCategoryDeletePermission(screenshots[0]?.category || 'Other')
+      .then((res) => {
+        if (active) setFolderPermStatus({ hasFsAccess: res.hasFsAccess, priorGranted: res.priorGranted })
+      })
+      .catch(() => {
+        if (active) setFolderPermStatus({ hasFsAccess: false, priorGranted: false })
+      })
+    return () => {
+      active = false
+    }
+  }, [screenshots])
 
   const folderStats = useMemo(() => {
     const map = new Map<string, { count: number; bytes: number }>()
@@ -126,6 +151,53 @@ export function DatedLibraryPage() {
     }
   }
 
+  async function executeDeleteCategory(categoryName: string) {
+    setIsDeletingCategory(true)
+    try {
+      const res = await screenshotService.permanentDeleteCategoryWithOsPermission(categoryName)
+      setScreenshots((prev) =>
+        prev.filter((s) => (s.category || 'Other').toLowerCase() !== categoryName.toLowerCase())
+      )
+      setCategoryDeleteTarget(null)
+      if (selectedCategory.toLowerCase() === categoryName.toLowerCase()) {
+        setFilterParams('All', query)
+      }
+      showToast({
+        tone: 'info',
+        title:
+          res.deletedFromDiskCount > 0
+            ? `Deleted ${res.deletedCount} photo${res.deletedCount === 1 ? '' : 's'} from ${categoryName}`
+            : `Cleared ${res.deletedCount} photo${res.deletedCount === 1 ? '' : 's'} in ${categoryName}`,
+        description:
+          res.deletedFromDiskCount > 0
+            ? 'All files in this category were permanently deleted from your device.'
+            : 'Removed from SnapTask local library.',
+      })
+    } catch (error) {
+      setCategoryDeleteTarget(null)
+      const msg = error instanceof Error ? error.message : ''
+      showToast({
+        tone: msg === 'OS_PERMISSION_DENIED' ? 'warning' : 'error',
+        title: msg === 'OS_PERMISSION_DENIED' ? 'Permission cancelled' : 'Category delete failed',
+        description:
+          msg === 'OS_PERMISSION_DENIED'
+            ? `OS permission was denied. Photos in ${categoryName} remain untouched.`
+            : normalizeApiError(error).message,
+      })
+    } finally {
+      setIsDeletingCategory(false)
+    }
+  }
+
+  function handleDeleteCategoryClick(categoryName: string, count: number) {
+    if (isDeletingCategory || count <= 0) return
+    if (folderPermStatus.hasFsAccess && !folderPermStatus.priorGranted) {
+      void executeDeleteCategory(categoryName)
+      return
+    }
+    setCategoryDeleteTarget({ name: categoryName, count })
+  }
+
   async function handleCategoryChange(screenshotId: number, newCategory: string) {
     setReclassifyingId(screenshotId)
     try {
@@ -183,12 +255,19 @@ export function DatedLibraryPage() {
           const active = selectedCategory === category
           const mb = (stat.bytes / 1024 / 1024).toFixed(2)
           return (
-            <button
+            <div
               key={category}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() =>
                 setFilterParams(selectedCategory === category ? 'All' : category, query)
               }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setFilterParams(selectedCategory === category ? 'All' : category, query)
+                }
+              }}
               className={cn(
                 'flex flex-col justify-between rounded-[18px] border p-3.5 text-left transition-colors cursor-pointer',
                 active
@@ -202,14 +281,52 @@ export function DatedLibraryPage() {
                 ) : (
                   <Folder className="h-4.5 w-4.5 text-slate-dim" />
                 )}
-                <Badge tone={stat.count > 0 ? 'gold' : 'slate'}>{stat.count}</Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge tone={stat.count > 0 ? 'gold' : 'slate'}>{stat.count}</Badge>
+                  {stat.count > 0 ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleDeleteCategoryClick(category, stat.count)
+                      }}
+                      disabled={isDeletingCategory}
+                      aria-label={`Delete all in ${category}`}
+                      title={`Delete all in ${category}`}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-danger/35 bg-danger/10 text-danger transition-colors hover:bg-danger/20 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </div>
               </div>
               <p className="mt-3 truncate text-xs font-semibold text-white">{category}</p>
               <p className="mt-0.5 text-[11px] text-slate-dim">{mb} MB</p>
-            </button>
+            </div>
           )
         })}
       </div>
+
+      {selectedCategory !== 'All' && filteredScreenshots.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-danger/35 bg-midnight-card px-4 py-3">
+          <div className="flex items-center gap-2.5 text-sm font-medium text-white">
+            <Trash2 className="h-4 w-4 text-danger" />
+            <span>
+              Delete all {filteredScreenshots.length} photo
+              {filteredScreenshots.length === 1 ? '' : 's'} in {selectedCategory}
+            </span>
+          </div>
+          <Button
+            variant="danger"
+            size="sm"
+            leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+            onClick={() => handleDeleteCategoryClick(selectedCategory, filteredScreenshots.length)}
+            isLoading={isDeletingCategory}
+          >
+            Delete all in {selectedCategory}
+          </Button>
+        </div>
+      ) : null}
 
       {/* Filter & Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -328,6 +445,24 @@ export function DatedLibraryPage() {
         cancelLabel="Cancel"
         tone="danger"
         isLoading={isDismissing}
+      />
+
+      <ConfirmDialog
+        open={categoryDeleteTarget !== null}
+        onClose={() => setCategoryDeleteTarget(null)}
+        onConfirm={() =>
+          categoryDeleteTarget ? void executeDeleteCategory(categoryDeleteTarget.name) : undefined
+        }
+        title={`Delete all ${categoryDeleteTarget?.count ?? 0} photo${(categoryDeleteTarget?.count ?? 0) === 1 ? '' : 's'} in ${categoryDeleteTarget?.name ?? ''}?`}
+        description={
+          folderPermStatus.hasFsAccess
+            ? 'This permanently deletes every photo in this category directly from your selected folder and SnapTask. This cannot be undone.'
+            : 'This permanently deletes every photo in this category from SnapTask. Use Select Folder in Chrome or Edge to delete real files directly from disk.'
+        }
+        confirmLabel="Delete Permanently"
+        cancelLabel="Cancel"
+        tone="danger"
+        isLoading={isDeletingCategory}
       />
     </div>
   )

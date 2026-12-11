@@ -1,4 +1,4 @@
-import { clearUserLocalData, listActiveScreenshots } from '@/storage/localScreenshotDb'
+import { clearAllSnapTaskLocalData, listActiveScreenshots } from '@/storage/localScreenshotDb'
 import type { Screenshot } from '@/types/api'
 
 /**
@@ -13,7 +13,5 @@ export async function listAllUserScreenshots(): Promise<Screenshot[]> {
  * without touching any original files on the user's device.
  */
 export async function dismissAllSnapTaskScreenshots(): Promise<number> {
-  const active = await listActiveScreenshots()
-  await clearUserLocalData()
-  return active.length
+  return clearAllSnapTaskLocalData()
 }

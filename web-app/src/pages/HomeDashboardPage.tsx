@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowRight,
-  Bell,
-  CalendarClock,
   CheckCircle2,
   Flame,
   FolderOpen,
@@ -41,8 +39,6 @@ import {
   dashboardService,
   gameService,
   normalizeApiError,
-  notificationService,
-  reminderService,
   screenshotService,
 } from '@/services'
 import type {
@@ -50,7 +46,6 @@ import type {
   CleanupInsights,
   DashboardPayload,
   GameStreak,
-  Reminder,
   Screenshot,
   ScreenshotStats,
 } from '@/types/api'
@@ -63,8 +58,6 @@ interface DashboardBundle {
   stats: ScreenshotStats
   screenshots: Screenshot[]
   streak: GameStreak
-  upcomingReminders: Reminder[]
-  unreadNotifications: number
 }
 
 function formatDateTime(raw: string | null): string {
@@ -91,16 +84,13 @@ function formatTodayHeader(): string {
 }
 
 async function fetchAllDashboardData(): Promise<DashboardBundle> {
-  const [dashboard, insights, stats, screenshots, streak, remindersRes, unreadNotifications] =
-    await Promise.all([
-      dashboardService.getDashboard(),
-      dashboardService.getCleanupInsights(),
-      screenshotService.getStats(),
-      listAllUserScreenshots(),
-      gameService.getStreak(),
-      reminderService.list('upcoming', 5),
-      notificationService.getUnreadCount(),
-    ])
+  const [dashboard, insights, stats, screenshots, streak] = await Promise.all([
+    dashboardService.getDashboard(),
+    dashboardService.getCleanupInsights(),
+    screenshotService.getStats(),
+    listAllUserScreenshots(),
+    gameService.getStreak(),
+  ])
 
   return {
     dashboard,
@@ -108,15 +98,12 @@ async function fetchAllDashboardData(): Promise<DashboardBundle> {
     stats,
     screenshots,
     streak,
-    upcomingReminders: remindersRes.reminders,
-    unreadNotifications,
   }
 }
 
 export function HomeDashboardPage() {
   const { user } = useAuth()
   const { showToast } = useToast()
-  const navigate = useNavigate()
 
   const [bundle, setBundle] = useState<DashboardBundle | null>(null)
   const [loading, setLoading] = useState(true)
@@ -126,6 +113,15 @@ export function HomeDashboardPage() {
   const [searching, setSearching] = useState(false)
   const [confirmDismissOpen, setConfirmDismissOpen] = useState(false)
   const [isDismissing, setIsDismissing] = useState(false)
+  const [categoryDeleteTarget, setCategoryDeleteTarget] = useState<{
+    name: string
+    count: number
+  } | null>(null)
+  const [isDeletingCategory, setIsDeletingCategory] = useState(false)
+  const [folderPermStatus, setFolderPermStatus] = useState<{
+    hasFsAccess: boolean
+    priorGranted: boolean
+  }>({ hasFsAccess: false, priorGranted: false })
 
   const reloadDashboard = useCallback(async () => {
     setLoadError(null)
@@ -197,6 +193,23 @@ export function HomeDashboardPage() {
     }
   }
 
+  useEffect(() => {
+    const firstCat = bundle?.screenshots[0]?.category || 'Other'
+    if (!bundle || bundle.screenshots.length === 0) return
+    let active = true
+    screenshotService
+      .checkCategoryDeletePermission(firstCat)
+      .then((res) => {
+        if (active) setFolderPermStatus({ hasFsAccess: res.hasFsAccess, priorGranted: res.priorGranted })
+      })
+      .catch(() => {
+        if (active) setFolderPermStatus({ hasFsAccess: false, priorGranted: false })
+      })
+    return () => {
+      active = false
+    }
+  }, [bundle])
+
   async function handleConfirmDismiss() {
     setIsDismissing(true)
     try {
@@ -204,13 +217,45 @@ export function HomeDashboardPage() {
       setConfirmDismissOpen(false)
       setSearchResults(null)
       setSearchQuery('')
+      setBundle((prev) =>
+        prev
+          ? {
+              ...prev,
+              screenshots: [],
+              stats: {
+                total_screenshots: 0,
+                categories: {},
+                kept_count: 0,
+                total_bytes: 0,
+                total_mb: 0,
+              },
+              insights: {
+                ...prev.insights,
+                eligible_count: 0,
+                dated_count: 0,
+                non_dated_count: 0,
+                reclaimable_mb: 0,
+                recommended_action: 'keep',
+              },
+              dashboard: {
+                ...prev.dashboard,
+                summary: {
+                  ...prev.dashboard.summary,
+                  total_screenshots: 0,
+                  total_storage_mb: 0,
+                  recent_screenshots: [],
+                },
+                recent_activity: [],
+              },
+            }
+          : prev
+      )
       showToast({
         tone: 'info',
         title: 'SnapTask library cleared',
         description:
           'All scanned photos were removed from SnapTask folders while original files stay untouched.',
       })
-      setLoading(true)
       await reloadDashboard()
     } catch (error) {
       const apiErr = normalizeApiError(error)
@@ -222,6 +267,79 @@ export function HomeDashboardPage() {
     } finally {
       setIsDismissing(false)
     }
+  }
+
+  async function executeDeleteCategory(categoryName: string) {
+    setIsDeletingCategory(true)
+    try {
+      const res = await screenshotService.permanentDeleteCategoryWithOsPermission(categoryName)
+      setCategoryDeleteTarget(null)
+      const catLower = categoryName.toLowerCase()
+      setSearchResults((prev) =>
+        prev ? prev.filter((s) => (s.category || 'Other').toLowerCase() !== catLower) : null
+      )
+      setBundle((prev) => {
+        if (!prev) return prev
+        const remaining = prev.screenshots.filter(
+          (s) => (s.category || 'Other').toLowerCase() !== catLower
+        )
+        const totalBytes = remaining.reduce((sum, s) => sum + (s.file_size || 0), 0)
+        return {
+          ...prev,
+          screenshots: remaining,
+          stats: {
+            ...prev.stats,
+            total_screenshots: remaining.length,
+            kept_count: remaining.filter((s) => s.is_kept).length,
+            total_bytes: totalBytes,
+            total_mb: Number((totalBytes / (1024 * 1024)).toFixed(2)),
+          },
+          dashboard: {
+            ...prev.dashboard,
+            summary: {
+              ...prev.dashboard.summary,
+              total_screenshots: remaining.length,
+              total_storage_mb: Number((totalBytes / (1024 * 1024)).toFixed(2)),
+              recent_screenshots: remaining.slice(0, 8),
+            },
+          },
+        }
+      })
+      showToast({
+        tone: 'info',
+        title:
+          res.deletedFromDiskCount > 0
+            ? `Deleted ${res.deletedCount} photo${res.deletedCount === 1 ? '' : 's'} from ${categoryName}`
+            : `Cleared ${res.deletedCount} photo${res.deletedCount === 1 ? '' : 's'} in ${categoryName}`,
+        description:
+          res.deletedFromDiskCount > 0
+            ? 'All files in this category were permanently deleted from your device.'
+            : 'Removed from SnapTask local library.',
+      })
+      await reloadDashboard()
+    } catch (error) {
+      setCategoryDeleteTarget(null)
+      const msg = error instanceof Error ? error.message : ''
+      showToast({
+        tone: msg === 'OS_PERMISSION_DENIED' ? 'warning' : 'error',
+        title: msg === 'OS_PERMISSION_DENIED' ? 'Permission cancelled' : 'Category delete failed',
+        description:
+          msg === 'OS_PERMISSION_DENIED'
+            ? `OS permission was denied. Photos in ${categoryName} remain untouched.`
+            : normalizeApiError(error).message,
+      })
+    } finally {
+      setIsDeletingCategory(false)
+    }
+  }
+
+  function handleDeleteCategoryClick(categoryName: string, count: number) {
+    if (isDeletingCategory || count <= 0) return
+    if (folderPermStatus.hasFsAccess && !folderPermStatus.priorGranted) {
+      void executeDeleteCategory(categoryName)
+      return
+    }
+    setCategoryDeleteTarget({ name: categoryName, count })
   }
 
   const categoryFolders = useMemo(() => {
@@ -389,7 +507,7 @@ export function HomeDashboardPage() {
       {bundle && summary && insights && streak ? (
         <>
           {/* KPI Stat Cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
               label="Total Photos"
               value={summary.total_screenshots}
@@ -414,13 +532,6 @@ export function HomeDashboardPage() {
               hint={`${insights.eligible_count} eligible for safe cleanup`}
               icon={<HardDrive className="h-5 w-5" />}
               accent={insights.eligible_count > 0 ? 'amber' : 'success'}
-            />
-            <StatCard
-              label="Reminders & Alerts"
-              value={summary.overdue_reminders_count + summary.upcoming_reminders_count}
-              hint={`${summary.overdue_reminders_count} overdue · ${bundle.unreadNotifications} unread alerts`}
-              icon={<Bell className="h-5 w-5" />}
-              accent={summary.overdue_reminders_count > 0 ? 'amber' : 'gold'}
             />
           </div>
 
@@ -565,15 +676,10 @@ export function HomeDashboardPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <div className="pt-2">
                 <Link to={ROUTES.CLEANUP_REVIEW}>
                   <Button variant="primary" size="sm" fullWidth>
                     Review Cleanup
-                  </Button>
-                </Link>
-                <Link to={ROUTES.DUPLICATES}>
-                  <Button variant="secondary" size="sm" fullWidth>
-                    Find Duplicates
                   </Button>
                 </Link>
               </div>
@@ -599,18 +705,35 @@ export function HomeDashboardPage() {
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {categoryFolders.map((folder) => (
-                  <Link
+                  <div
                     key={folder.name}
-                    to={`${ROUTES.DATED_LIBRARY}?category=${encodeURIComponent(folder.name)}`}
                     className="group rounded-[20px] border border-midnight-border bg-midnight-secondary p-4 transition-colors hover:border-gold-primary/50"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <CategoryBadge category={folder.name} />
-                      <span className="text-xs font-medium text-slate-muted">
-                        {folder.count} · {folder.totalMb.toFixed(2)} MB
-                      </span>
+                      <Link
+                        to={`${ROUTES.DATED_LIBRARY}?category=${encodeURIComponent(folder.name)}`}
+                        className="flex min-w-0 flex-1 items-center gap-2"
+                      >
+                        <CategoryBadge category={folder.name} />
+                        <span className="truncate text-xs font-medium text-slate-muted">
+                          {folder.count} · {folder.totalMb.toFixed(2)} MB
+                        </span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategoryClick(folder.name, folder.count)}
+                        disabled={isDeletingCategory}
+                        aria-label={`Delete all in ${folder.name}`}
+                        title={`Delete all photos in ${folder.name}`}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-danger/35 bg-danger/10 text-danger transition-colors hover:bg-danger/20 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2">
+                    <Link
+                      to={`${ROUTES.DATED_LIBRARY}?category=${encodeURIComponent(folder.name)}`}
+                      className="mt-3 grid grid-cols-3 gap-2"
+                    >
                       {folder.previews.map((shot) => (
                         <ProtectedScreenshotThumb
                           key={shot.id}
@@ -619,8 +742,8 @@ export function HomeDashboardPage() {
                           className="h-16 w-full rounded-lg border border-midnight-border"
                         />
                       ))}
-                    </div>
-                  </Link>
+                    </Link>
+                  </div>
                 ))}
               </div>
             </Card>
@@ -740,72 +863,20 @@ export function HomeDashboardPage() {
             )}
           </Card>
 
-          {/* Recent Activity Table & Upcoming Reminders */}
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="space-y-3 lg:col-span-8">
-              <SectionHeader
-                eyebrow="Audit Stream"
-                title="Recent Activity"
-                subtitle="Latest uploads and completed cleanup jobs"
-              />
-              <DataTable
-                data={bundle.dashboard.recent_activity}
-                columns={activityColumns}
-                getRowKey={(row) => `${row.type}-${row.timestamp ?? ''}-${row.title ?? ''}-${row.description}`}
-                emptyTitle="No recent activity"
-                emptyDescription="Uploads and cleanup runs will appear here automatically."
-              />
-            </div>
-
-            <div className="space-y-3 lg:col-span-4">
-              <SectionHeader
-                eyebrow="Schedule"
-                title="Upcoming Reminders"
-                action={
-                  <Link
-                    to={ROUTES.REMINDERS}
-                    className="text-xs font-medium text-gold-primary hover:underline"
-                  >
-                    View all →
-                  </Link>
-                }
-              />
-
-              {bundle.upcomingReminders.length === 0 ? (
-                <EmptyState
-                  icon={<CalendarClock className="h-6 w-6" />}
-                  title="No upcoming reminders"
-                  description="Create reminders from dated photos or the Reminders module."
-                  action={
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => navigate(ROUTES.REMINDERS)}
-                    >
-                      Open Reminders
-                    </Button>
-                  }
-                />
-              ) : (
-                <Card padding="sm" className="divide-y divide-midnight-border">
-                  {bundle.upcomingReminders.map((rem) => (
-                    <Link
-                      key={rem.id}
-                      to={ROUTES.REMINDERS}
-                      className="flex items-start justify-between gap-3 px-2 py-3 transition-colors hover:bg-midnight-elevated/60 rounded-xl"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="truncate text-sm font-medium text-white">{rem.title}</p>
-                        <p className="text-xs text-slate-muted">{formatDateTime(rem.trigger_at)}</p>
-                      </div>
-                      <Badge tone={rem.status === 'snoozed' ? 'amber' : 'gold'}>
-                        {rem.status}
-                      </Badge>
-                    </Link>
-                  ))}
-                </Card>
-              )}
-            </div>
+          {/* Recent Activity Table */}
+          <div className="space-y-3">
+            <SectionHeader
+              eyebrow="Audit Stream"
+              title="Recent Activity"
+              subtitle="Latest scans and completed cleanup jobs"
+            />
+            <DataTable
+              data={bundle.dashboard.recent_activity}
+              columns={activityColumns}
+              getRowKey={(row) => `${row.type}-${row.timestamp ?? ''}-${row.title ?? ''}-${row.description}`}
+              emptyTitle="No recent activity"
+              emptyDescription="Scans and cleanup runs will appear here automatically."
+            />
           </div>
         </>
       ) : null}
@@ -820,6 +891,24 @@ export function HomeDashboardPage() {
         cancelLabel="Cancel"
         tone="danger"
         isLoading={isDismissing}
+      />
+
+      <ConfirmDialog
+        open={categoryDeleteTarget !== null}
+        onClose={() => setCategoryDeleteTarget(null)}
+        onConfirm={() =>
+          categoryDeleteTarget ? void executeDeleteCategory(categoryDeleteTarget.name) : undefined
+        }
+        title={`Delete all ${categoryDeleteTarget?.count ?? 0} photo${(categoryDeleteTarget?.count ?? 0) === 1 ? '' : 's'} in ${categoryDeleteTarget?.name ?? ''}?`}
+        description={
+          folderPermStatus.hasFsAccess
+            ? 'This permanently deletes every photo in this category directly from your selected folder and SnapTask. This cannot be undone.'
+            : 'This permanently deletes every photo in this category from SnapTask. Use Select Folder in Chrome or Edge to delete real files directly from disk.'
+        }
+        confirmLabel="Delete Permanently"
+        cancelLabel="Cancel"
+        tone="danger"
+        isLoading={isDeletingCategory}
       />
     </div>
   )

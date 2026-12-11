@@ -16,11 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.snaptask.R
 import com.example.snaptask.data.game.PuzzleQuestion
 import com.example.snaptask.ui.components.DoodleBackground
@@ -141,6 +143,25 @@ fun PuzzleGameScreen(
                             lineHeight = 24.sp,
                             color = SnapTaskColors.TextPrimary,
                         )
+
+                        // Visual Asset Image from MySQL/PHP Backend (for Picture / Identification puzzles)
+                        if (!currentQuestion.imageUrl.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFFF6F2FC))
+                                    .padding(10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AsyncImage(
+                                    model = currentQuestion.imageUrl,
+                                    contentDescription = currentQuestion.title ?: "Puzzle image",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(96.dp),
+                                )
+                            }
+                        }
 
                         // Visual Hint / Diagram for Picture Puzzles
                         if (!currentQuestion.visualHint.isNullOrBlank()) {

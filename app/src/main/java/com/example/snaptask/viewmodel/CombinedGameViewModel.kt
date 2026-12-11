@@ -8,9 +8,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.snaptask.data.cleaner.MediaCleaner
 import com.example.snaptask.data.game.DecisionOperationStatus
+import com.example.snaptask.data.game.GameFetchResult
 import com.example.snaptask.data.game.GameStreak
+import com.example.snaptask.data.game.PuzzleDifficulty
 import com.example.snaptask.data.local.LocalScreenshotEntity
-import com.example.snaptask.data.repository.GameRepository
+import com.example.snaptask.data.repository.GameCommunication
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,10 +37,13 @@ data class CombinedGameState(
     val pendingDeleteScreenshot: LocalScreenshotEntity? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val puzzleError: String? = null,
+    val selectedDifficulty: PuzzleDifficulty = PuzzleDifficulty.MEDIUM,
+    val preferredType: String? = null,
 )
 
 class CombinedGameViewModel(
-    private val repository: GameRepository,
+    private val gameCommunication: GameCommunication,
     private val mediaCleaner: MediaCleaner,
 ) : ViewModel() {
 
@@ -51,23 +56,44 @@ class CombinedGameViewModel(
 
     fun loadStreak() {
         viewModelScope.launch {
-            val s = repository.refreshStreak()
+            val s = gameCommunication.refreshStreak()
             _state.value = _state.value.copy(streak = s)
         }
     }
 
-    fun startCombinedSession(onReady: () -> Unit) {
+    fun startCombinedSession(
+        difficulty: PuzzleDifficulty = _state.value.selectedDifficulty,
+        preferredType: String? = _state.value.preferredType,
+        onReady: () -> Unit = {}
+    ) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true, errorMessage = null)
-            val eligible = repository.getRandomScreenshotsForCleanup(5)
-            val sessionId = repository.startCleanupSession(eligible.size.coerceAtLeast(1))
+            _state.value = _state.value.copy(
+                isLoading = true,
+                errorMessage = null,
+                puzzleError = null,
+                selectedDifficulty = difficulty,
+                preferredType = preferredType
+            )
+            val eligible = gameCommunication.getRandomScreenshotsForCleanup(5)
+            val sessionId = gameCommunication.startCleanupSession(eligible.size.coerceAtLeast(1))
 
-            // Fetch a brand new, non-repeating puzzle for this session
-            val newPuzzle = repository.generateOrFetchPuzzle(sessionId)
+            // Fetch a brand new, non-repeating puzzle directly from MySQL via PHP REST API
+            val puzzleResult = gameCommunication.generateOrFetchPuzzle(
+                sessionId = sessionId,
+                difficulty = difficulty,
+                preferredType = preferredType
+            )
+
+            val loadedPuzzle = (puzzleResult as? GameFetchResult.Success)?.data
+            val puzzleError = when (puzzleResult) {
+                is GameFetchResult.Success -> null
+                is GameFetchResult.Empty -> puzzleResult.message
+                is GameFetchResult.Error -> puzzleResult.message
+            }
 
             _state.value = CombinedGameState(
                 stage = CombinedGameStage.PICTURE_PUZZLE,
-                puzzle = newPuzzle,
+                puzzle = loadedPuzzle,
                 puzzleCompleted = false,
                 sessionId = sessionId,
                 screenshots = eligible,
@@ -75,10 +101,47 @@ class CombinedGameViewModel(
                 keptCount = 0,
                 deletedCount = 0,
                 isLoading = false,
-                streak = repository.streakState.value,
-                errorMessage = if (eligible.isEmpty()) "No photos found in folder. Select and scan a folder to play the cleanup stage." else null
+                streak = gameCommunication.streakState.value,
+                errorMessage = if (eligible.isEmpty()) "No photos found in folder. Select and scan a folder to play the cleanup stage." else null,
+                puzzleError = puzzleError,
+                selectedDifficulty = difficulty,
+                preferredType = preferredType
             )
             onReady()
+        }
+    }
+
+    fun retryPuzzle(difficulty: PuzzleDifficulty = _state.value.selectedDifficulty) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, puzzleError = null, selectedDifficulty = difficulty)
+            val puzzleResult = gameCommunication.generateOrFetchPuzzle(
+                sessionId = _state.value.sessionId,
+                difficulty = difficulty,
+                preferredType = _state.value.preferredType
+            )
+            when (puzzleResult) {
+                is GameFetchResult.Success -> {
+                    _state.value = _state.value.copy(
+                        puzzle = puzzleResult.data,
+                        isLoading = false,
+                        puzzleError = null
+                    )
+                }
+                is GameFetchResult.Empty -> {
+                    _state.value = _state.value.copy(
+                        puzzle = null,
+                        isLoading = false,
+                        puzzleError = puzzleResult.message
+                    )
+                }
+                is GameFetchResult.Error -> {
+                    _state.value = _state.value.copy(
+                        puzzle = null,
+                        isLoading = false,
+                        puzzleError = puzzleResult.message
+                    )
+                }
+            }
         }
     }
 
@@ -86,7 +149,7 @@ class CombinedGameViewModel(
         val p = _state.value.puzzle
         viewModelScope.launch {
             if (p != null) {
-                repository.completePuzzleStage(p.puzzleId, _state.value.sessionId)
+                gameCommunication.completePuzzleStage(p.puzzleId, _state.value.sessionId)
             }
             _state.value = _state.value.copy(
                 puzzleCompleted = true,
@@ -98,7 +161,7 @@ class CombinedGameViewModel(
     fun onKeep() {
         val current = currentScreenshot() ?: return
         viewModelScope.launch {
-            repository.recordKeepDecision(_state.value.sessionId, current)
+            gameCommunication.recordKeepDecision(_state.value.sessionId, current)
             val newKept = _state.value.keptCount + 1
             advanceOrComplete(newKept = newKept, newDeleted = _state.value.deletedCount)
         }
@@ -122,9 +185,9 @@ class CombinedGameViewModel(
             return
         }
 
-        val launched = mediaCleaner.requestTrash(listOf(uri), launcher)
+        val launched = mediaCleaner.requestOsPermanentDelete(listOf(uri), launcher)
         if (!launched) {
-            // Under SAF, soft-trash moves immediately into SnapTask's local recovery without MediaStore dialogs
+            // Fallback for Android < 11 or non-MediaStore SAF providers with granted folder access
             onDeletionConfirmed()
         }
     }
@@ -134,10 +197,15 @@ class CombinedGameViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true)
 
-            // Move to Recently Deleted (Trash)
-            mediaCleaner.onTrashConfirmed(listOf(pending.id))
+            val targetUris = try {
+                listOf(Uri.parse(pending.contentUri))
+            } catch (_: Exception) {
+                emptyList()
+            }
+            // Permanently delete photo from device storage and local database
+            mediaCleaner.onPermanentDeleteConfirmed(targetUris, listOf(pending.id))
 
-            repository.recordDeleteDecision(
+            gameCommunication.recordDeleteDecision(
                 sessionId = _state.value.sessionId,
                 screenshot = pending,
                 status = DecisionOperationStatus.SUCCESS
@@ -155,7 +223,7 @@ class CombinedGameViewModel(
     fun onDeletionCancelled() {
         val pending = _state.value.pendingDeleteScreenshot ?: return
         viewModelScope.launch {
-            repository.recordDeleteDecision(
+            gameCommunication.recordDeleteDecision(
                 sessionId = _state.value.sessionId,
                 screenshot = pending,
                 status = DecisionOperationStatus.CANCELLED
@@ -179,7 +247,7 @@ class CombinedGameViewModel(
 
         if (nextIdx >= total) {
             // Entire session complete (Puzzle + all screenshot decisions)!
-            val updatedStreak = repository.completeCleanupSession(_state.value.sessionId)
+            val updatedStreak = gameCommunication.completeCleanupSession(_state.value.sessionId)
             _state.value = _state.value.copy(
                 currentIndex = nextIdx,
                 keptCount = newKept,
@@ -198,16 +266,16 @@ class CombinedGameViewModel(
     }
 
     fun reset() {
-        _state.value = CombinedGameState(streak = repository.streakState.value)
+        _state.value = CombinedGameState(streak = gameCommunication.streakState.value)
     }
 
     class Factory(
-        private val repository: GameRepository,
+        private val gameCommunication: GameCommunication,
         private val mediaCleaner: MediaCleaner
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return CombinedGameViewModel(repository, mediaCleaner) as T
+            return CombinedGameViewModel(gameCommunication, mediaCleaner) as T
         }
     }
 }

@@ -1,10 +1,5 @@
 import type { ComponentType } from 'react'
 import {
-  Bell,
-  Bookmark,
-  BrainCircuit,
-  Clock3,
-  CopyCheck,
   Flame,
   FolderOpen,
   Gamepad2,
@@ -15,7 +10,6 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
-  Trash2,
   User,
   Zap,
 } from 'lucide-react'
@@ -38,20 +32,14 @@ export const SIDEBAR_SECTIONS: NavSectionConfig[] = [
     title: 'Workspace',
     items: [
       { label: 'Home Dashboard', to: ROUTES.HOME, icon: Home },
-      { label: 'AI & Semantic Search', to: ROUTES.AI_HUB, icon: BrainCircuit },
       { label: 'Select Folder', to: ROUTES.SCAN, icon: FolderOpen },
       { label: 'Category Library', to: ROUTES.DATED_LIBRARY, icon: LayoutGrid },
-      { label: 'Saved Notes & Tags', to: ROUTES.NON_DATED_LIBRARY, icon: Bookmark },
-      { label: 'Duplicates', to: ROUTES.DUPLICATES, icon: CopyCheck },
     ],
   },
   {
     title: 'Clean & Organize',
     items: [
       { label: 'Cleanup Review', to: ROUTES.CLEANUP_REVIEW, icon: Sparkles },
-      { label: 'Recently Deleted', to: ROUTES.RECENTLY_DELETED, icon: Trash2 },
-      { label: 'Reminders', to: ROUTES.REMINDERS, icon: Clock3 },
-      { label: 'Notifications', to: ROUTES.NOTIFICATIONS, icon: Bell },
     ],
   },
   {
@@ -84,15 +72,9 @@ export const MOBILE_BOTTOM_TABS: NavItemConfig[] = [
 
 export const ROUTE_TITLES: Record<string, string> = {
   [ROUTES.HOME]: 'Home Dashboard',
-  [ROUTES.AI_HUB]: 'AI & Semantic Search',
   [ROUTES.SCAN]: 'Select Folder & AI Scan',
   [ROUTES.DATED_LIBRARY]: 'Photo Library',
-  [ROUTES.NON_DATED_LIBRARY]: 'Saved Notes & Tags',
-  [ROUTES.DUPLICATES]: 'Duplicate Inspector',
-  [ROUTES.REMINDERS]: 'Reminders',
-  [ROUTES.NOTIFICATIONS]: 'Notifications',
   [ROUTES.CLEANUP_REVIEW]: 'Cleanup Review',
-  [ROUTES.RECENTLY_DELETED]: 'Recently Deleted',
   [ROUTES.GAME]: 'Daily Challenge',
   [ROUTES.GAME_STREAK]: 'Daily Streak Calendar',
   [ROUTES.SETTINGS]: 'Settings',

@@ -7,7 +7,6 @@ import {
   FolderX,
   LockKeyhole,
   RefreshCw,
-  ScanLine,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -134,16 +133,6 @@ export function ScanPage() {
       }
     }
 
-    pickerPendingRef.current = true
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-      fileInputRef.current.click()
-    }
-  }
-
-  function handleSelectFilesClick() {
-    if (isScanning) return
-    setAccessDenied(false)
     pickerPendingRef.current = true
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -296,15 +285,6 @@ export function ScanPage() {
                 Dismiss
               </Button>
             ) : null}
-            <Button
-              variant="secondary"
-              size="md"
-              leftIcon={<ScanLine className="h-4 w-4" />}
-              onClick={handleSelectFilesClick}
-              disabled={isScanning}
-            >
-              Choose Photos
-            </Button>
             <Button
               variant="primary"
               size="md"

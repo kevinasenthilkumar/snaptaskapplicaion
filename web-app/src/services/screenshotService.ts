@@ -1,9 +1,13 @@
 import {
+  checkCategoryDeletePermissionLocal,
+  checkPermanentDeletePermissionLocal,
   correctCategoryLocal,
   getAllRecordsForUserExport,
   getScreenshotByIdLocal,
   listActiveScreenshots,
   moveToTrashLocal,
+  permanentDeleteCategoryWithOsPermissionLocal,
+  permanentDeleteWithOsPermissionLocal,
   processAndStoreCandidate,
   processStandaloneFile,
   reanalyzeLocalScreenshot,
@@ -181,6 +185,30 @@ export const screenshotService = {
 
   async correctCategory(id: number, category: string): Promise<Screenshot> {
     return correctCategoryLocal(id, category)
+  },
+
+  async checkPermanentDeletePermission(
+    id: number
+  ): Promise<{ hasFsAccess: boolean; priorGranted: boolean }> {
+    return checkPermanentDeletePermissionLocal(id)
+  },
+
+  async permanentDeleteWithOsPermission(
+    id: number
+  ): Promise<{ usedOsPermission: boolean; deletedFromDisk: boolean }> {
+    return permanentDeleteWithOsPermissionLocal(id)
+  },
+
+  async checkCategoryDeletePermission(
+    category: string
+  ): Promise<{ count: number; hasFsAccess: boolean; priorGranted: boolean }> {
+    return checkCategoryDeletePermissionLocal(category)
+  },
+
+  async permanentDeleteCategoryWithOsPermission(
+    category: string
+  ): Promise<{ deletedCount: number; deletedFromDiskCount: number; usedOsPermission: boolean }> {
+    return permanentDeleteCategoryWithOsPermissionLocal(category)
   },
 
   async getStats(): Promise<ScreenshotStats> {
